@@ -17,7 +17,8 @@ namespace MatchEngine
         {
             if(quantity<=0 || quantity > RemainingQuantity)
             {
-                throw new ArgumentOutOfRangeException(nameof(quantity));
+                throw new ArgumentOutOfRangeException(nameof(quantity),
+                    "Geçersiz İşlem Miktarı");
             }
 
             RemainingQuantity -= quantity;

@@ -7,8 +7,8 @@ namespace MatchEngine
 {
     public class OrderBook
     {
-        private readonly List<RestingOrder> _buyOrders = new List<RestingOrder>();
-        private readonly List<RestingOrder> _sellOrders = new List<RestingOrder>();
+        private readonly List<RestingOrder> _buyOrders = new();
+        private readonly List<RestingOrder> _sellOrders = new();
 
         public IReadOnlyList<Trade> Submit(Order order)
         {
@@ -80,7 +80,7 @@ namespace MatchEngine
                     incomingSell.Fill(filledQuantity);
                     buyOrder.Fill(filledQuantity);
 
-                    trades.Add(new Trade(buyOrder.Order.LimitPrice, filledQuantity,buyOrder.Order.Id,order.Id));
+                    trades.Add(new Trade(buyOrder.Order.LimitPrice, filledQuantity,order.Id,buyOrder.Order.Id));
                     
                     if (buyOrder.RemainingQuantity == 0)
                     {

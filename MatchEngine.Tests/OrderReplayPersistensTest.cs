@@ -345,5 +345,88 @@ namespace MatchEngine.Tests
                 await cleanupContext.Database.EnsureDeletedAsync();
             }
         }
+
+        [Fact]
+        public async Task CancelAsync_PreservesCancellationAfterRecovery()
+        {
+            var connectionString =
+                Environment.GetEnvironmentVariable("MATCHENGINE_SQL_CONNECTION")
+                ?? throw new InvalidOperationException(
+                    "MATCHENGINE_SQL_CONNECTION ortam değişkenini ayarla.");
+
+            var connectionBuilder = new SqlConnectionStringBuilder(connectionString)
+            {
+                InitialCatalog = $"MatchEngineTest_Cancel_{Guid.NewGuid():N}"
+            };
+
+            var options = new DbContextOptionsBuilder<MatchEngineDbContext>()
+                .UseSqlServer(connectionBuilder.ConnectionString)
+                .Options;
+
+            var sellId = Guid.NewGuid();
+            var buyId = Guid.NewGuid();
+
+            try
+            {
+                await using (var writeContext = new MatchEngineDbContext(options))
+                {
+                    await writeContext.Database.MigrateAsync();
+
+                    var store = new SqlOrderCommandStore(writeContext);
+                    var liveBook = new OrderBook();
+                    var processor = new OrderCommandProcessor(store, liveBook);
+
+                    await processor.SubmitAsync(
+                        new SubmitOrderCommand(
+                            sellId, 5, 100, OrderSide.Sell));
+
+                    var trades = await processor.SubmitAsync(
+                        new SubmitOrderCommand(
+                            buyId, 2, 100, OrderSide.Buy));
+
+                    var trade = Assert.Single(trades);
+                    Assert.Equal(2, trade.Quantity);
+
+                    var waitingSell = Assert.Single(liveBook.GetSellOrders());
+                    Assert.Equal(sellId, waitingSell.Order.Id);
+                    Assert.Equal(3, waitingSell.RemainingQuantity);
+
+                    var cancelled = await processor.CancelAsync(
+                        new CancelOrderCommand(sellId));
+
+                    Assert.True(cancelled);
+                    Assert.Empty(liveBook.GetSellOrders());
+                    Assert.Empty(liveBook.GetBuyOrders());
+                }
+
+                await using var readContext = new MatchEngineDbContext(options);
+
+                var readStore = new SqlOrderCommandStore(readContext);
+
+                // İptal komutunun gerçekten kaydedildiğini kontrol et.
+                var history = await readStore.ReadBatchAsync(0, 10);
+
+                Assert.Equal(3, history.Count);
+
+                var cancelCommand =
+                    Assert.IsType<CancelOrderCommand>(history[2].Command);
+
+                Assert.Equal(sellId, cancelCommand.OrderId);
+
+                // Komutları ayrı parçalar halinde geri yükle.
+                var recovery = new OrderBookRecovery(readStore);
+                var restoredBook = await recovery.RestoreAsync(batchSize: 1);
+
+                Assert.Empty(restoredBook.GetSellOrders());
+                Assert.Empty(restoredBook.GetBuyOrders());
+            }
+            finally
+            {
+                await using var cleanupContext =
+                    new MatchEngineDbContext(options);
+
+                await cleanupContext.Database.EnsureDeletedAsync();
+            }
+        }
     }
 }

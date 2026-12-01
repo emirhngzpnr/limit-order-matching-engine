@@ -45,7 +45,39 @@ public class OrderCommandProcessorTests
         Assert.Empty(book.GetSellOrders());
         Assert.Empty(book.GetBuyOrders());
     }
+    [Fact]
+    public async Task CancelAsync_DoesNotRemoveOrderWhenPersistenceFails()
+    {
+        var store = new FailingOrderCommandStore();
+        var book = new OrderBook();
 
+        var sellOrder = new Order(5, 100, OrderSide.Sell);
+        book.Submit(sellOrder);
+
+        var processor = new OrderCommandProcessor(store, book);
+
+        await Assert.ThrowsAsync<IOException>(
+            () => processor.CancelAsync(
+                new CancelOrderCommand(sellOrder.Id)));
+
+        // Kayıt başarısızsa bekleyen emir korunmalı.
+        var waitingSell = Assert.Single(book.GetSellOrders());
+
+        Assert.Equal(sellOrder.Id, waitingSell.Order.Id);
+        Assert.Equal(5, waitingSell.RemainingQuantity);
+        Assert.Empty(book.GetBuyOrders());
+
+        // Processor hata sonrasında yeni işlem kabul etmemeli.
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => processor.CancelAsync(
+                new CancelOrderCommand(sellOrder.Id)));
+
+        Assert.Equal(1, store.AppendCallCount);
+
+        var remainingSell = Assert.Single(book.GetSellOrders());
+        Assert.Equal(sellOrder.Id, remainingSell.Order.Id);
+        Assert.Equal(5, remainingSell.RemainingQuantity);
+    }
     private sealed class FailingOrderCommandStore : IOrderCommandStore
     {
         public int AppendCallCount { get; private set; }
@@ -65,5 +97,6 @@ public class OrderCommandProcessorTests
             throw new NotSupportedException(
                 "Bu testte okuma işlemi kullanılmıyor.");
         }
+
     }
 }

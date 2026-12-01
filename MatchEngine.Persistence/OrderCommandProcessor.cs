@@ -48,4 +48,25 @@ public class OrderCommandProcessor
 
         return trades;
     }
+
+    public async Task<bool> CancelAsync(CancelOrderCommand command)
+    {
+        if (_requiresRecovery)
+        {
+            throw new InvalidOperationException(
+                "İşlemeye devam etmeden önce motor geri yüklenmelidir.");
+        }
+
+        ArgumentNullException.ThrowIfNull(command);
+
+        _requiresRecovery = true;
+
+        await _store.AppendAsync(command);
+
+        var cancelled = _book.Cancel(command.OrderId);
+
+        _requiresRecovery = false;
+
+        return cancelled;
+    }
 }
