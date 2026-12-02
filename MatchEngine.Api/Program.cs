@@ -1,6 +1,8 @@
 using MatchEngine;
 using MatchEngine.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
+using MatchEngine.Api.Errors;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,12 +23,32 @@ builder.Services.AddDbContextFactory<MatchEngineDbContext>(options =>
     options.UseSqlServer(connectionString);
 });
 
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter(
+                allowIntegerValues: false));
+    });
+
 builder.Services.AddSingleton<EngineHostedService>();
 
 builder.Services.AddHostedService<EngineHostedService>(
     services => services.GetRequiredService<EngineHostedService>());
 
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
+
 var app = builder.Build();
+
+
+app.UseExceptionHandler();
+
+
+app.MapControllers();
+
 
 if (app.Environment.IsDevelopment())
 {
@@ -64,3 +86,7 @@ app.MapGet("/health/ready", (EngineHostedService engineHost) =>
 .Produces(StatusCodes.Status503ServiceUnavailable);
 
 await app.RunAsync();
+
+public partial class Program
+{
+}
