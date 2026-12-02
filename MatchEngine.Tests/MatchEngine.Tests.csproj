@@ -22,6 +22,7 @@
     <ProjectReference Include="..\MatchEngine\MatchEngine.csproj" />
     <ProjectReference Include="..\MatchEngine.Persistence\MatchEngine.Persistence.csproj" />
     <ProjectReference Include="..\MatchEngine.Runtime\MatchEngine.Runtime.csproj" />
+    <ProjectReference Include="..\MatchEngine.Api\MatchEngine.Api.csproj" />
   </ItemGroup>
 
 </Project>
