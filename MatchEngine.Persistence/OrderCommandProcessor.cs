@@ -4,6 +4,7 @@ public class OrderCommandProcessor
 {    private readonly OrderBook _book;
     private readonly IOrderCommandStore _store;
     private bool _requiresRecovery;
+    public bool RequiresRecovery => _requiresRecovery;
 
     public OrderCommandProcessor(
         IOrderCommandStore store,
