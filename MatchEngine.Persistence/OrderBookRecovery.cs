@@ -2,9 +2,9 @@
 
 public class OrderBookRecovery
 {
-    private readonly SqlOrderCommandStore _store;
+    private readonly IOrderCommandStore _store;
 
-    public OrderBookRecovery(SqlOrderCommandStore store)
+    public OrderBookRecovery(IOrderCommandStore  store)
     {
         _store = store;
     }

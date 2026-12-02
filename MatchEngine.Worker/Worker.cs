@@ -36,30 +36,18 @@ public class Worker : BackgroundService
         await using var context = new MatchEngineDbContext(options);
 
         var store = new SqlOrderCommandStore(context);
-        var recovery = new OrderBookRecovery(store);
 
-        _logger.LogInformation("Emir defteri geri yükleniyor.");
+        _logger.LogInformation("Motor başlatılıyor.");
 
-        var book = await recovery.RestoreAsync(batchSize: 1000);
-
-        _logger.LogInformation(
-            "Geri yükleme tamamlandı. Alış: {BuyCount}, Satış: {SellCount}",
-            book.GetBuyOrders().Length,
-            book.GetSellOrders().Length);
-
-        // Açılış sırasında kapanma istendiyse tüketiciyi başlatma.
-        stoppingToken.ThrowIfCancellationRequested();
-
-        var processor = new OrderCommandProcessor(store, book);
-        var queue = new OrderCommandQueue(processor, capacity: 1000);
-
-        var consumerTask = queue.RunAsync();
-
-        _logger.LogInformation("Motor çalışıyor.");
+        var engine = await OrderEngine.StartAsync(
+            store,
+            stoppingToken: stoppingToken);
 
         try
         {
-            await consumerTask.WaitAsync(stoppingToken);
+            _logger.LogInformation("Motor hazır ve çalışıyor.");
+
+            await engine.Completion.WaitAsync(stoppingToken);
         }
         catch (OperationCanceledException)
             when (stoppingToken.IsCancellationRequested)
@@ -68,12 +56,9 @@ public class Worker : BackgroundService
         }
         finally
         {
-            queue.Complete();
+            await engine.StopAsync();
 
-            // Kabul edilmiş komutlar tamamlanmadan context'i kapatma.
-            await consumerTask;
-
-            _logger.LogInformation("Kuyruk tüketicisi durdu.");
+            _logger.LogInformation("Motor durdu.");
         }
     }
 }

@@ -1,0 +1,86 @@
+﻿using MatchEngine.Persistence;
+
+namespace MatchEngine.Runtime;
+
+public sealed class OrderEngine
+{
+    private readonly OrderCommandQueue _queue;
+    private readonly Task _consumerTask;
+
+    private int _stopRequested;
+
+    private OrderEngine(
+        IOrderCommandStore store,
+        OrderBook book,
+        int capacity)
+    {
+        var processor = new OrderCommandProcessor(store, book);
+
+        _queue = new OrderCommandQueue(processor, capacity);
+        _consumerTask = _queue.RunAsync();
+    }
+
+    public Task Completion => _consumerTask;
+
+    public static async Task<OrderEngine> StartAsync(
+        IOrderCommandStore store,
+        int capacity = 1000,
+        int batchSize = 1000,
+        CancellationToken stoppingToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+
+        if (capacity <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(capacity));
+        }
+
+        if (batchSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(batchSize));
+        }
+
+        stoppingToken.ThrowIfCancellationRequested();
+
+        var recovery = new OrderBookRecovery(store);
+        var book = await recovery.RestoreAsync(batchSize);
+
+        stoppingToken.ThrowIfCancellationRequested();
+
+        return new OrderEngine(store, book, capacity);
+    }
+
+    public async Task<IReadOnlyList<Trade>> SubmitAsync(
+        SubmitOrderCommand command)
+    {
+        ThrowIfUnavailable();
+
+        return await _queue.SubmitAsync(command);
+    }
+
+    public async Task<bool> CancelAsync(CancelOrderCommand command)
+    {
+        ThrowIfUnavailable();
+
+        return await _queue.CancelAsync(command);
+    }
+
+    public Task StopAsync()
+    {
+        Interlocked.Exchange(ref _stopRequested, 1);
+
+        _queue.Complete();
+
+        return _consumerTask;
+    }
+
+    private void ThrowIfUnavailable()
+    {
+        if (Volatile.Read(ref _stopRequested) != 0 ||
+            _consumerTask.IsCompleted)
+        {
+            throw new InvalidOperationException(
+                "Motor yeni komut kabul etmiyor.");
+        }
+    }
+}
