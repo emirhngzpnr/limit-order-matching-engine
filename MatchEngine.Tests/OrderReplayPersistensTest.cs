@@ -428,5 +428,74 @@ namespace MatchEngine.Tests
                 await cleanupContext.Database.EnsureDeletedAsync();
             }
         }
+
+        [Fact]
+        public async Task AppendAsync_PersistsCommandsWithoutKeepingThemTracked()
+        {
+            var connectionString =
+                Environment.GetEnvironmentVariable("MATCHENGINE_SQL_CONNECTION")
+                ?? throw new InvalidOperationException(
+                    "MATCHENGINE_SQL_CONNECTION ortam değişkenini ayarla.");
+
+            var connectionBuilder = new SqlConnectionStringBuilder(connectionString)
+            {
+                InitialCatalog = $"MatchEngineTest_Tracking_{Guid.NewGuid():N}"
+            };
+
+            var options = new DbContextOptionsBuilder<MatchEngineDbContext>()
+                .UseSqlServer(connectionBuilder.ConnectionString)
+                .Options;
+
+            var sellId = Guid.NewGuid();
+
+            OrderCommand[] commands =
+            {
+        new SubmitOrderCommand(sellId, 5, 100, OrderSide.Sell),
+        new SubmitOrderCommand(
+            Guid.NewGuid(), 2, 100, OrderSide.Buy),
+        new CancelOrderCommand(sellId)
+    };
+
+            try
+            {
+                await using (var writeContext = new MatchEngineDbContext(options))
+                {
+                    await writeContext.Database.MigrateAsync();
+
+                    var store = new SqlOrderCommandStore(writeContext);
+
+                    foreach (var command in commands)
+                    {
+                        await store.AppendAsync(command);
+
+                        Assert.Empty(
+                            writeContext.ChangeTracker
+                                .Entries<OrderCommandEntity>());
+                    }
+                }
+
+                // Takipten çıkarmak SQL'deki kayıtları etkilememeli.
+                await using var readContext = new MatchEngineDbContext(options);
+
+                var readStore = new SqlOrderCommandStore(readContext);
+                var savedCommands = await readStore.ReadBatchAsync(0, 10);
+
+                Assert.Collection(
+                    savedCommands,
+                    item => Assert.Equal<OrderCommand>(
+                        commands[0], item.Command),
+                    item => Assert.Equal<OrderCommand>(
+                        commands[1], item.Command),
+                    item => Assert.Equal<OrderCommand>(
+                        commands[2], item.Command));
+            }
+            finally
+            {
+                await using var cleanupContext =
+                    new MatchEngineDbContext(options);
+
+                await cleanupContext.Database.EnsureDeletedAsync();
+            }
+        }
     }
 }

@@ -34,6 +34,7 @@ namespace MatchEngine.Persistence
             }
             _context.OrderCommands.Add(entity);
             await _context.SaveChangesAsync();
+            _context.Entry(entity).State = EntityState.Detached;
         }
 
         public async Task<IReadOnlyList<StoredOrderCommand>> ReadBatchAsync(
