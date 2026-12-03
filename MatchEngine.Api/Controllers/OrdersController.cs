@@ -69,6 +69,59 @@ public sealed class OrdersController : ControllerBase
         }
     }
 
+    [HttpDelete("{orderId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(
+    typeof(ProblemDetails),
+    StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+    typeof(ProblemDetails),
+    StatusCodes.Status404NotFound)]
+    [ProducesResponseType(
+    typeof(ProblemDetails),
+    StatusCodes.Status503ServiceUnavailable)]
+    [ProducesResponseType(
+    typeof(ProblemDetails),
+    StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> Cancel([FromRoute] Guid orderId)
+    {
+        if (orderId == Guid.Empty)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Geçersiz emir kimliği.",
+                detail: "Emir kimliği boş olamaz.");
+        }
+
+        try
+        {
+            var engine = _engineHost.Engine;
+
+            var cancelled = await engine.CancelAsync(
+                new CancelOrderCommand(orderId));
+
+            if (!cancelled)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Bekleyen emir bulunamadı.",
+                    detail:
+                        "Bu kimlikle iptal edilebilecek bekleyen emir yok.");
+            }
+
+            return NoContent();
+        }
+        catch (InvalidOperationException)
+            when (!_engineHost.IsReady)
+        {
+            return EngineUnavailable();
+        }
+        catch (ChannelClosedException)
+        {
+            return EngineUnavailable();
+        }
+    }
+
     private ObjectResult EngineUnavailable()
     {
         return Problem(

@@ -2,6 +2,7 @@
 using System.Net.Http.Json;
 using MatchEngine.Api.Contracts.Orders;
 using MatchEngine.Tests.Infrastructure;
+using MatchEngine.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
@@ -271,5 +272,211 @@ public class OrdersApiTests : IAsyncLifetime
         Assert.Equal(
             0,
             await context.OrderCommands.CountAsync());
+    }
+
+    [Fact]
+    public async Task DeleteOrder_CancelsRemainingQuantityAndPreservesCancellationAfterRecovery()
+    {
+        // 1. Beş adet satış gönder.
+        using var sellResponse = await _client.PostAsJsonAsync(
+            "/orders",
+            new
+            {
+                quantity = 5,
+                limitPrice = 100,
+                side = "Sell"
+            });
+
+        Assert.Equal(HttpStatusCode.OK, sellResponse.StatusCode);
+
+        var sell = await sellResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        Assert.NotNull(sell);
+        Assert.Empty(sell.Trades);
+
+        // 2. İki adedini eşleştir.
+        using var buyResponse = await _client.PostAsJsonAsync(
+            "/orders",
+            new
+            {
+                quantity = 2,
+                limitPrice = 100,
+                side = "Buy"
+            });
+
+        Assert.Equal(HttpStatusCode.OK, buyResponse.StatusCode);
+
+        var buy = await buyResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        Assert.NotNull(buy);
+
+        var trade = Assert.Single(buy.Trades);
+
+        Assert.Equal(2, trade.Quantity);
+        Assert.Equal(100, trade.Price);
+        Assert.Equal(sell.OrderId, trade.SellOrderId);
+        Assert.Equal(buy.OrderId, trade.BuyOrderId);
+
+        // 3. Satışın kalan kısmını HTTP üzerinden iptal et.
+        using var cancelResponse = await _client.DeleteAsync(
+            $"/orders/{sell.OrderId}");
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            cancelResponse.StatusCode);
+
+        // 4. Çalışan motoru durdur.
+        var engineHost = _factory.Services
+            .GetRequiredService<EngineHostedService>();
+
+        await engineHost.StopAsync(CancellationToken.None);
+
+        // 5. SQL geçmişini yeni context üzerinden oku.
+        await using var context =
+            new MatchEngineDbContext(_options);
+
+        var store = new SqlOrderCommandStore(context);
+
+        var history = await store.ReadBatchAsync(0, 10);
+
+        Assert.Equal(3, history.Count);
+
+        var cancelCommand = Assert.IsType<CancelOrderCommand>(
+            history[2].Command);
+
+        Assert.Equal(sell.OrderId, cancelCommand.OrderId);
+
+        // İptalden önceki geçmiş gerçekten üç adet bırakmalı.
+        var beforeCancel = OrderReplay.Replay(
+            history.Take(2).Select(item => item.Command));
+
+        var remainingSell = Assert.Single(beforeCancel.GetSellOrders());
+
+        Assert.Equal(sell.OrderId, remainingSell.Order.Id);
+        Assert.Equal(3, remainingSell.RemainingQuantity);
+        Assert.Empty(beforeCancel.GetBuyOrders());
+
+        // 6. İptal dahil bütün geçmişi geri yükle.
+        var recovery = new OrderBookRecovery(store);
+
+        var restoredBook = await recovery.RestoreAsync(batchSize: 1);
+
+        Assert.Empty(restoredBook.GetSellOrders());
+        Assert.Empty(restoredBook.GetBuyOrders());
+    }
+
+    [Fact]
+    public async Task DeleteOrder_Returns404WhenOrderIsNotWaiting()
+    {
+        var orderId = Guid.NewGuid();
+
+        using var response = await _client.DeleteAsync(
+            $"/orders/{orderId}");
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(404, problem.Status);
+        Assert.Equal("Bekleyen emir bulunamadı.", problem.Title);
+
+        await using var context =
+            new MatchEngineDbContext(_options);
+
+        var savedCommand = await context.OrderCommands.SingleAsync();
+
+        Assert.Equal(OrderCommandType.Cancel, savedCommand.CommandType);
+        Assert.Equal(orderId, savedCommand.OrderId);
+    }
+
+    [Fact]
+    public async Task DeleteOrder_Returns404WhenOrderIsFullyFilled()
+    {
+        using var sellResponse = await _client.PostAsJsonAsync(
+            "/orders",
+            new
+            {
+                quantity = 2,
+                limitPrice = 100,
+                side = "Sell"
+            });
+
+        Assert.Equal(HttpStatusCode.OK, sellResponse.StatusCode);
+
+        var sell = await sellResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        Assert.NotNull(sell);
+        Assert.Empty(sell.Trades);
+
+        using var buyResponse = await _client.PostAsJsonAsync(
+            "/orders",
+            new
+            {
+                quantity = 2,
+                limitPrice = 100,
+                side = "Buy"
+            });
+
+        Assert.Equal(HttpStatusCode.OK, buyResponse.StatusCode);
+
+        var buy = await buyResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        Assert.NotNull(buy);
+
+        var trade = Assert.Single(buy.Trades);
+
+        Assert.Equal(2, trade.Quantity);
+        Assert.Equal(sell.OrderId, trade.SellOrderId);
+        Assert.Equal(buy.OrderId, trade.BuyOrderId);
+
+        using var cancelResponse = await _client.DeleteAsync(
+            $"/orders/{sell.OrderId}");
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            cancelResponse.StatusCode);
+
+        var problem = await cancelResponse.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(404, problem.Status);
+
+        await using var context =
+            new MatchEngineDbContext(_options);
+
+        // İki gönderme ve bir iptal talebi.
+        Assert.Equal(3, await context.OrderCommands.CountAsync());
+    }
+
+    [Fact]
+    public async Task DeleteOrder_Returns400ForEmptyIdWithoutPersistingCommand()
+    {
+        using var response = await _client.DeleteAsync(
+            $"/orders/{Guid.Empty}");
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Equal("Geçersiz emir kimliği.", problem.Title);
+
+        await using var context =
+            new MatchEngineDbContext(_options);
+
+        Assert.Equal(0, await context.OrderCommands.CountAsync());
     }
 }
