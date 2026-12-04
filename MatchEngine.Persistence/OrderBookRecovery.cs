@@ -30,9 +30,51 @@ public class OrderBookRecovery
                 break;
             }
 
-            OrderReplay.Apply(
-                book,
-                batch.Select(item => item.Command));
+            foreach (var item in batch)
+            {
+                var replayResult = OrderReplay.ApplyCommand(
+                    book,
+                    item.Command);
+
+                if (item.Command is not SubmitOrderCommand submit)
+                {
+                    continue;
+                }
+
+                if (submit.IdempotencyKey is not Guid key)
+                {
+                    continue;
+                }
+
+                if (item.Result is not null)
+                {
+                    if (item.Result.OrderId != submit.OrderId)
+                    {
+                        throw new InvalidOperationException(
+                            "Kaydedilmiş sonuç ile komutun emir kimliği uyuşmuyor.");
+                    }
+
+                    // İlk sonuç korunmalı; tekrar yazma.
+                    continue;
+                }
+
+                if (_store is not IIdempotentOrderCommandStore idempotentStore)
+                {
+                    throw new InvalidOperationException(
+                        "Eksik sonuçları tamamlamak için " +
+                        "idempotency destekleyen kayıt bileşeni gerekiyor.");
+                }
+
+                if (replayResult is null)
+                {
+                    throw new InvalidOperationException(
+                        "Gönderme komutunun sonucu oluşturulamadı.");
+                }
+
+                await idempotentStore.SaveSubmitResultAsync(
+                    key,
+                    replayResult);
+            }
 
             lastSequenceNumber =
                 batch[batch.Count - 1].SequenceNumber;

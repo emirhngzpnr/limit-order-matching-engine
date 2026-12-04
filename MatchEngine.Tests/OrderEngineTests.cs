@@ -22,12 +22,14 @@ public class OrderEngineTests
         {
             var firstBuyId = Guid.NewGuid();
 
-            var firstTrades = await engine.SubmitAsync(
+            var firstResult = await engine.SubmitAsync(
                 new SubmitOrderCommand(
                     firstBuyId, 2, 100, OrderSide.Buy))
                 .WaitAsync(TimeSpan.FromSeconds(10));
 
-            var firstTrade = Assert.Single(firstTrades);
+            Assert.Equal(firstBuyId, firstResult.OrderId);
+
+            var firstTrade = Assert.Single(firstResult.Trades);
 
             Assert.Equal(100, firstTrade.Price);
             Assert.Equal(2, firstTrade.Quantity);
@@ -36,12 +38,14 @@ public class OrderEngineTests
 
             var secondBuyId = Guid.NewGuid();
 
-            var secondTrades = await engine.SubmitAsync(
+            var secondResult = await engine.SubmitAsync(
                 new SubmitOrderCommand(
                     secondBuyId, 3, 100, OrderSide.Buy))
                 .WaitAsync(TimeSpan.FromSeconds(10));
 
-            var secondTrade = Assert.Single(secondTrades);
+            Assert.Equal(secondBuyId, secondResult.OrderId);
+
+            var secondTrade = Assert.Single(secondResult.Trades);
 
             Assert.Equal(3, secondTrade.Quantity);
             Assert.Equal(sellId, secondTrade.SellOrderId);

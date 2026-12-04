@@ -6,7 +6,8 @@ namespace MatchEngine.Persistence
 {
     public sealed record StoredOrderCommand(
                             long SequenceNumber,
-                            OrderCommand Command
+                            OrderCommand Command,
+                            SubmitOrderResult? Result = null
         );
     
 }

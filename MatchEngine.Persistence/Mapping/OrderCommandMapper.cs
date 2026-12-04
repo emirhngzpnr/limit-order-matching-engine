@@ -14,7 +14,9 @@ namespace MatchEngine.Persistence.Mapping
                orderId: command.OrderId,
                quantity:command.Quantity,
                limitPrice: command.LimitPrice,
-               side: command.Side);   
+               side: command.Side,
+               idempotencyKey: command.IdempotencyKey
+               );   
         }
 
         public static OrderCommandEntity FromCancel(
@@ -44,7 +46,9 @@ namespace MatchEngine.Persistence.Mapping
                                   entity.OrderId,
                                   entity.Quantity.Value,
                                   entity.LimitPrice.Value,
-                                  entity.Side.Value);
+                                  entity.Side.Value,
+                                  entity.IdempotencyKey
+                                  );
                 case OrderCommandType.Cancel:
                     return new CancelOrderCommand(entity.OrderId);
                 default:

@@ -19,6 +19,11 @@ namespace MatchEngine
         {
             modelBuilder.Entity<OrderCommandEntity>()
                 .HasKey(command => command.SequenceNumber);
+
+            modelBuilder.Entity<OrderCommandEntity>()
+                .HasIndex(command => command.IdempotencyKey)
+                .IsUnique()
+                .HasFilter("[IdempotencyKey] IS NOT NULL");
         }
     }
 }

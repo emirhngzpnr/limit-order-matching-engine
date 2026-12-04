@@ -1,48 +1,58 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿namespace MatchEngine;
 
-namespace MatchEngine
+public class OrderReplay
 {
-    public class OrderReplay
+    public static OrderBook Replay(IEnumerable<OrderCommand> commands)
     {
-        public static OrderBook Replay(IEnumerable<OrderCommand> commands)
+        var book = new OrderBook();
+
+        Apply(book, commands);
+
+        return book;
+    }
+
+    public static void Apply(
+        OrderBook book,
+        IEnumerable<OrderCommand> commands)
+    {
+        foreach (var command in commands)
         {
-            var book = new OrderBook();
-
-            Apply(book, commands);
-
-            return book;
+            ApplyCommand(book, command);
         }
+    }
 
-        public static void Apply(
-            OrderBook book,
-            IEnumerable<OrderCommand> commands)
+    public static SubmitOrderResult? ApplyCommand(
+        OrderBook book,
+        OrderCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(book);
+        ArgumentNullException.ThrowIfNull(command);
+
+        switch (command)
         {
-            foreach (var command in commands)
-            {
-                switch (command)
+            case SubmitOrderCommand submit:
                 {
-                    case SubmitOrderCommand submit:
-                        var order = new Order(
-                            submit.OrderId,
-                            submit.Quantity,
-                            submit.LimitPrice,
-                            submit.Side);
+                    var order = new Order(
+                        submit.OrderId,
+                        submit.Quantity,
+                        submit.LimitPrice,
+                        submit.Side);
 
-                        book.Submit(order);
-                        break;
+                    var trades = book.Submit(order);
 
-                    case CancelOrderCommand cancel:
-                        book.Cancel(cancel.OrderId);
-                        break;
-
-                    default:
-                        throw new ArgumentException(
-                            "Desteklenmeyen komut türü.",
-                            nameof(commands));
+                    return new SubmitOrderResult(
+                        submit.OrderId,
+                        trades);
                 }
-            }
+
+            case CancelOrderCommand cancel:
+                book.Cancel(cancel.OrderId);
+                return null;
+
+            default:
+                throw new ArgumentException(
+                    "Desteklenmeyen komut türü.",
+                    nameof(command));
         }
     }
 }

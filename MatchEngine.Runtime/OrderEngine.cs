@@ -50,7 +50,7 @@ public sealed class OrderEngine
         return new OrderEngine(store, book, capacity);
     }
 
-    public async Task<IReadOnlyList<Trade>> SubmitAsync(
+    public async Task<SubmitOrderResult> SubmitAsync(
         SubmitOrderCommand command)
     {
         ThrowIfUnavailable();

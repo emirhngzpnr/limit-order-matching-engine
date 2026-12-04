@@ -33,14 +33,13 @@ public class OrderCommandQueue
         _channel = Channel.CreateBounded<QueuedOrderCommand>(options);
     }
 
-    public async Task<IReadOnlyList<Trade>> SubmitAsync(
-        SubmitOrderCommand command)
+    public async Task<SubmitOrderResult> SubmitAsync(
+     SubmitOrderCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var completion =
-            new TaskCompletionSource<IReadOnlyList<Trade>>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<SubmitOrderResult>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
 
         var request = new QueuedSubmitOrder(command, completion);
 
@@ -81,10 +80,10 @@ public class OrderCommandQueue
                     {
                         case QueuedSubmitOrder submit:
                             {
-                                var trades = await _processor.SubmitAsync(
+                                var result = await _processor.SubmitAsync(
                                     submit.Command);
 
-                                submit.Completion.TrySetResult(trades);
+                                submit.Completion.TrySetResult(result);
                                 break;
                             }
 

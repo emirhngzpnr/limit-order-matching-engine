@@ -1,12 +1,10 @@
 ﻿using MatchEngine.Persistence.Mapping;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using MatchEngine.Persistence.Serialization;
 
 namespace MatchEngine.Persistence
 {
-    public class SqlOrderCommandStore:IOrderCommandStore    
+    public class SqlOrderCommandStore: IIdempotentOrderCommandStore
     {
         private readonly MatchEngineDbContext _context;
         public SqlOrderCommandStore(MatchEngineDbContext context)
@@ -63,9 +61,109 @@ namespace MatchEngine.Persistence
             return entities
                 .Select(entity => new StoredOrderCommand(
                     entity.SequenceNumber,
-                    OrderCommandMapper.ToCommand(entity)))
+                    OrderCommandMapper.ToCommand(entity),
+                    entity.ResultJson is null
+                        ? null
+                        : SubmitOrderResultSerializer.Deserialize(entity.ResultJson)))
                 .ToArray();
-                
+
+        }
+
+        public async Task<SubmitOrderCommand?> FindSubmitByIdempotencyKeyAsync(
+                                                            Guid idempotencyKey)
+        {
+            if (idempotencyKey == Guid.Empty)
+            {
+                throw new ArgumentException(
+                    "Idempotency anahtarı boş olamaz.",
+                    nameof(idempotencyKey));
+            }
+
+            var entity = await _context.OrderCommands
+                .AsNoTracking()
+                .SingleOrDefaultAsync(command =>
+                    command.IdempotencyKey == idempotencyKey &&
+                    command.CommandType == OrderCommandType.Submit);
+
+            if (entity is null)
+            {
+                return null;
+            }
+
+            return (SubmitOrderCommand)OrderCommandMapper.ToCommand(entity);
+        }
+
+        public async Task SaveSubmitResultAsync(
+                            Guid idempotencyKey,
+                            SubmitOrderResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+
+            if (idempotencyKey == Guid.Empty)
+            {
+                throw new ArgumentException(
+                    "Idempotency anahtarı boş olamaz.",
+                    nameof(idempotencyKey));
+            }
+
+            if (result.OrderId == Guid.Empty || result.Trades is null)
+            {
+                throw new ArgumentException(
+                    "Emir sonucu geçersiz.",
+                    nameof(result));
+            }
+
+            var json = SubmitOrderResultSerializer.Serialize(result);
+
+            var affectedRows = await _context.OrderCommands
+                .Where(command =>
+                    command.IdempotencyKey == idempotencyKey &&
+                    command.CommandType == OrderCommandType.Submit &&
+                    command.OrderId == result.OrderId &&
+                    command.ResultJson == null)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(command => command.ResultJson, json));
+
+            if (affectedRows != 1)
+            {
+                throw new InvalidOperationException(
+                    "Sonuç kaydedilemedi. Komut bulunamadı, emir kimliği " +
+                    "eşleşmedi veya sonuç daha önce kaydedildi.");
+            }
+        }
+
+
+        public async Task<SubmitOrderResult?> FindSubmitResultByIdempotencyKeyAsync(
+                                              Guid idempotencyKey)
+        {
+            if (idempotencyKey == Guid.Empty)
+            {
+                throw new ArgumentException(
+                    "Idempotency anahtarı boş olamaz.",
+                    nameof(idempotencyKey));
+            }
+
+            var entity = await _context.OrderCommands
+                .AsNoTracking()
+                .SingleOrDefaultAsync(command =>
+                    command.IdempotencyKey == idempotencyKey &&
+                    command.CommandType == OrderCommandType.Submit);
+
+            if (entity is null || entity.ResultJson is null)
+            {
+                return null;
+            }
+
+            var result = SubmitOrderResultSerializer.Deserialize(
+                entity.ResultJson);
+
+            if (result.OrderId != entity.OrderId)
+            {
+                throw new InvalidOperationException(
+                    "Kaydedilmiş sonuç ile komutun emir kimliği uyuşmuyor.");
+            }
+
+            return result;
         }
     }
 }

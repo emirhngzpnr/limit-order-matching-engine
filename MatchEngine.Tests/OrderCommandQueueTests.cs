@@ -44,13 +44,16 @@ public class OrderCommandQueueTests
             consumerTask)
             .WaitAsync(TimeSpan.FromSeconds(10));
 
-        var sellTrades = await sellTask;
-        var buyTrades = await buyTask;
+        var sellResult = await sellTask;
+        var buyResult = await buyTask;
         var cancelled = await cancelTask;
 
-        Assert.Empty(sellTrades);
+        Assert.Equal(sellId, sellResult.OrderId);
+        Assert.Empty(sellResult.Trades);
 
-        var trade = Assert.Single(buyTrades);
+        Assert.Equal(buyId, buyResult.OrderId);
+
+        var trade = Assert.Single(buyResult.Trades);
 
         Assert.Equal(100, trade.Price);
         Assert.Equal(2, trade.Quantity);
@@ -149,7 +152,7 @@ public class OrderCommandQueueTests
             }))
             .ToArray();
 
-        IReadOnlyList<Trade>[] results;
+        SubmitOrderResult[] results;
 
         try
         {
@@ -170,7 +173,11 @@ public class OrderCommandQueueTests
         Assert.False(store.OverlapDetected);
 
         // Bütün emirler alış olduğu için eşleşme olmamalı.
-        Assert.All(results, trades => Assert.Empty(trades));
+        Assert.All(results, result => Assert.Empty(result.Trades));
+
+        Assert.Equal(
+            commands.Select(command => command.OrderId),
+            results.Select(result => result.OrderId));
 
         var waitingOrders = book.GetBuyOrders();
 
@@ -307,7 +314,10 @@ public class OrderCommandQueueTests
         await Task.WhenAll(firstTask, consumerTask)
             .WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Empty(await firstTask);
+        var firstResult = await firstTask;
+
+        Assert.Equal(firstCommand.OrderId, firstResult.OrderId);
+        Assert.Empty(firstResult.Trades);
 
         var recordedCommand = Assert.Single(store.Commands);
         Assert.Equal<OrderCommand>(firstCommand, recordedCommand);

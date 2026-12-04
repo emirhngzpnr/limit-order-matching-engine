@@ -15,7 +15,8 @@ namespace MatchEngine.Tests;
 public class OrdersApiTests : IAsyncLifetime
 {
     private readonly DbContextOptions<MatchEngineDbContext> _options;
-    private readonly OrdersApiFactory _factory;
+    private readonly string _testConnectionString;
+    private OrdersApiFactory _factory;
 
     private HttpClient _client = null!;
 
@@ -33,6 +34,7 @@ public class OrdersApiTests : IAsyncLifetime
         };
 
         var testConnectionString = connectionBuilder.ConnectionString;
+        _testConnectionString = testConnectionString;
 
         _options = new DbContextOptionsBuilder<MatchEngineDbContext>()
             .UseSqlServer(testConnectionString)
@@ -80,8 +82,7 @@ public class OrdersApiTests : IAsyncLifetime
     [Fact]
     public async Task PostOrders_MatchesBuyWithWaitingSellAndPersistsCommands()
     {
-        using var sellResponse = await _client.PostAsJsonAsync(
-            "/orders",
+        using var sellResponse = await PostOrderAsync(
             new
             {
                 quantity = 5,
@@ -98,8 +99,7 @@ public class OrdersApiTests : IAsyncLifetime
         Assert.NotEqual(Guid.Empty, sell.OrderId);
         Assert.Empty(sell.Trades);
 
-        using var buyResponse = await _client.PostAsJsonAsync(
-            "/orders",
+        using var buyResponse = await PostOrderAsync(
             new
             {
                 quantity = 2,
@@ -147,9 +147,14 @@ public class OrdersApiTests : IAsyncLifetime
             Encoding.UTF8,
             "application/json");
 
-        using var response = await _client.PostAsync(
-            "/orders",
-            content);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/orders")
+        {
+            Content = content
+        };
+
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
+        using var response = await _client.SendAsync(request);
 
         Assert.Equal(
             HttpStatusCode.BadRequest,
@@ -183,8 +188,7 @@ public class OrdersApiTests : IAsyncLifetime
 
         Assert.False(engineHost.IsReady);
 
-        using var response = await _client.PostAsJsonAsync(
-            "/orders",
+        using var response = await PostOrderAsync(
             new
             {
                 quantity = 5,
@@ -220,6 +224,7 @@ public class OrdersApiTests : IAsyncLifetime
             "/orders");
 
         request.Headers.Add("X-Test-Throw", "true");
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
 
         request.Content = JsonContent.Create(new
         {
@@ -278,8 +283,7 @@ public class OrdersApiTests : IAsyncLifetime
     public async Task DeleteOrder_CancelsRemainingQuantityAndPreservesCancellationAfterRecovery()
     {
         // 1. Beş adet satış gönder.
-        using var sellResponse = await _client.PostAsJsonAsync(
-            "/orders",
+        using var sellResponse = await PostOrderAsync(
             new
             {
                 quantity = 5,
@@ -296,8 +300,7 @@ public class OrdersApiTests : IAsyncLifetime
         Assert.Empty(sell.Trades);
 
         // 2. İki adedini eşleştir.
-        using var buyResponse = await _client.PostAsJsonAsync(
-            "/orders",
+        using var buyResponse = await PostOrderAsync(
             new
             {
                 quantity = 2,
@@ -398,8 +401,7 @@ public class OrdersApiTests : IAsyncLifetime
     [Fact]
     public async Task DeleteOrder_Returns404WhenOrderIsFullyFilled()
     {
-        using var sellResponse = await _client.PostAsJsonAsync(
-            "/orders",
+        using var sellResponse = await PostOrderAsync(
             new
             {
                 quantity = 2,
@@ -415,8 +417,7 @@ public class OrdersApiTests : IAsyncLifetime
         Assert.NotNull(sell);
         Assert.Empty(sell.Trades);
 
-        using var buyResponse = await _client.PostAsJsonAsync(
-            "/orders",
+        using var buyResponse = await PostOrderAsync(
             new
             {
                 quantity = 2,
@@ -478,5 +479,267 @@ public class OrdersApiTests : IAsyncLifetime
             new MatchEngineDbContext(_options);
 
         Assert.Equal(0, await context.OrderCommands.CountAsync());
+    }
+
+    private async Task<HttpResponseMessage> PostOrderAsync<T>(
+        T payload,
+        Guid? idempotencyKey = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/orders")
+        {
+            Content = JsonContent.Create(payload)
+        };
+
+        request.Headers.Add(
+            "Idempotency-Key",
+            (idempotencyKey ?? Guid.NewGuid()).ToString());
+
+        return await _client.SendAsync(request);
+    }
+
+    private async Task RestartApiAsync()
+    {
+        _client.Dispose();
+
+        // Eski motor tamamen durmadan aynı geçmişle yenisini başlatma.
+        await _factory.DisposeAsync();
+
+        _factory = new OrdersApiFactory(_testConnectionString);
+        _client = _factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task PostOrders_ReturnsOriginalResultForRepeatedKey()
+    {
+        using var sellResponse = await PostOrderAsync(new
+        {
+            quantity = 5,
+            limitPrice = 100,
+            side = "Sell"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, sellResponse.StatusCode);
+
+        var key = Guid.NewGuid();
+
+        var payload = new
+        {
+            quantity = 2,
+            limitPrice = 100,
+            side = "Buy"
+        };
+
+        using var firstResponse = await PostOrderAsync(payload, key);
+        using var retryResponse = await PostOrderAsync(payload, key);
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, retryResponse.StatusCode);
+
+        var first = await firstResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        var retry = await retryResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        Assert.NotNull(first);
+        Assert.NotNull(retry);
+
+        Assert.Equal(first.OrderId, retry.OrderId);
+
+        var trade = Assert.Single(first.Trades);
+
+        Assert.Equal(100, trade.Price);
+        Assert.Equal(2, trade.Quantity);
+
+        Assert.Equal<TradeResponse>(first.Trades, retry.Trades);
+
+        await using var context =
+            new MatchEngineDbContext(_options);
+
+        // Satış ve ilk alış kaydedilir; tekrar yeni kayıt oluşturmamalı.
+        Assert.Equal(2, await context.OrderCommands.CountAsync());
+
+        Assert.Equal(
+            1,
+            await context.OrderCommands.CountAsync(
+                command => command.IdempotencyKey == key));
+    }
+
+    [Fact]
+    public async Task PostOrders_Returns409ForConflictingKeyWithoutStoppingEngine()
+    {
+        var key = Guid.NewGuid();
+
+        using var firstResponse = await PostOrderAsync(
+            new
+            {
+                quantity = 5,
+                limitPrice = 100,
+                side = "Buy"
+            },
+            key);
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+
+        using var conflictResponse = await PostOrderAsync(
+            new
+            {
+                quantity = 6,
+                limitPrice = 100,
+                side = "Buy"
+            },
+            key);
+
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            conflictResponse.StatusCode);
+
+        var problem = await conflictResponse.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(409, problem.Status);
+        Assert.Equal("Idempotency anahtarı çakışması.", problem.Title);
+
+        await using var context =
+            new MatchEngineDbContext(_options);
+
+        Assert.Equal(1, await context.OrderCommands.CountAsync());
+
+        // Çakışmadan sonra başka bir talep işlenebilmeli.
+        using var nextResponse = await PostOrderAsync(new
+        {
+            quantity = 1,
+            limitPrice = 100,
+            side = "Buy"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, nextResponse.StatusCode);
+
+        Assert.Equal(2, await context.OrderCommands.CountAsync());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task PostOrders_RejectsInvalidIdempotencyKeyWithoutPersisting(
+    string? headerValue)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "/orders");
+
+        request.Content = JsonContent.Create(new
+        {
+            quantity = 5,
+            limitPrice = 100,
+            side = "Buy"
+        });
+
+        if (headerValue is not null)
+        {
+            Assert.True(request.Headers.TryAddWithoutValidation(
+                "Idempotency-Key",
+                headerValue));
+        }
+
+        using var response = await _client.SendAsync(request);
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ValidationProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.NotEmpty(problem.Errors);
+
+        await using var context =
+            new MatchEngineDbContext(_options);
+
+        Assert.Equal(0, await context.OrderCommands.CountAsync());
+    }
+
+    [Fact]
+    public async Task PostOrders_ReturnsOriginalResultAfterApiRestartAndCancellation()
+    {
+        using var sellResponse = await PostOrderAsync(new
+        {
+            quantity = 5,
+            limitPrice = 100,
+            side = "Sell"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, sellResponse.StatusCode);
+
+        var sell = await sellResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        Assert.NotNull(sell);
+        Assert.Empty(sell.Trades);
+
+        var key = Guid.NewGuid();
+
+        var payload = new
+        {
+            quantity = 2,
+            limitPrice = 100,
+            side = "Buy"
+        };
+
+        using var firstResponse = await PostOrderAsync(payload, key);
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+
+        var first = await firstResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        Assert.NotNull(first);
+
+        var firstTrade = Assert.Single(first.Trades);
+
+        Assert.Equal(2, firstTrade.Quantity);
+        Assert.Equal(100, firstTrade.Price);
+        Assert.Equal(sell.OrderId, firstTrade.SellOrderId);
+        Assert.Equal(first.OrderId, firstTrade.BuyOrderId);
+
+        // Satışın kalan üç adedini kaldır.
+        using var cancelResponse = await _client.DeleteAsync(
+            $"/orders/{sell.OrderId}");
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            cancelResponse.StatusCode);
+
+        await RestartApiAsync();
+
+        using var readyResponse = await _client.GetAsync("/health/ready");
+
+        Assert.Equal(HttpStatusCode.OK, readyResponse.StatusCode);
+
+        using var retryResponse = await PostOrderAsync(payload, key);
+
+        Assert.Equal(HttpStatusCode.OK, retryResponse.StatusCode);
+
+        var retry = await retryResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        Assert.NotNull(retry);
+        Assert.Equal(first.OrderId, retry.OrderId);
+        Assert.Equal<TradeResponse>(first.Trades, retry.Trades);
+
+        await using var context = new MatchEngineDbContext(_options);
+
+        // Satış, alış ve iptal; tekrar isteği yeni komut oluşturmamalı.
+        Assert.Equal(3, await context.OrderCommands.CountAsync());
+
+        Assert.Equal(
+            1,
+            await context.OrderCommands.CountAsync(
+                command => command.IdempotencyKey == key));
     }
 }

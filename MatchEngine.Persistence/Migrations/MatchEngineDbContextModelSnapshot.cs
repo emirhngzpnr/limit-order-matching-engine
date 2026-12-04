@@ -33,6 +33,9 @@ namespace MatchEngine.Persistence.Migrations
                     b.Property<int>("CommandType")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int?>("LimitPrice")
                         .HasColumnType("int");
 
@@ -42,10 +45,17 @@ namespace MatchEngine.Persistence.Migrations
                     b.Property<int?>("Quantity")
                         .HasColumnType("int");
 
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int?>("Side")
                         .HasColumnType("int");
 
                     b.HasKey("SequenceNumber");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
 
                     b.ToTable("OrderCommands");
                 });

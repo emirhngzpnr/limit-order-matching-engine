@@ -4,7 +4,7 @@ internal abstract record QueuedOrderCommand;
 
 internal sealed record QueuedSubmitOrder(
     SubmitOrderCommand Command,
-    TaskCompletionSource<IReadOnlyList<Trade>> Completion)
+    TaskCompletionSource<SubmitOrderResult> Completion)
     : QueuedOrderCommand;
 
 internal sealed record QueuedCancelOrder(

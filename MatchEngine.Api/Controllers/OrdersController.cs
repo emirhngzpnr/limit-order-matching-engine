@@ -2,6 +2,7 @@
 using MatchEngine.Api.Contracts.Orders;
 using MatchEngine.Api.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
 namespace MatchEngine.Api.Controllers;
 
@@ -24,27 +25,43 @@ public sealed class OrdersController : ControllerBase
         typeof(ValidationProblemDetails),
         StatusCodes.Status400BadRequest)]
     [ProducesResponseType(
+    typeof(ProblemDetails),
+    StatusCodes.Status409Conflict)]
+    [ProducesResponseType(
         typeof(ProblemDetails),
         StatusCodes.Status503ServiceUnavailable)]
     [ProducesResponseType(
     typeof(ProblemDetails),
     StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SubmitOrderResponse>> Submit(
-        [FromBody] SubmitOrderRequest request)
+    [FromBody] SubmitOrderRequest request,
+    [FromHeader(Name = "Idempotency-Key"), Required]
+    string? idempotencyKey)
     {
+        if (!Guid.TryParse(idempotencyKey, out var key) ||
+            key == Guid.Empty)
+        {
+            ModelState.AddModelError(
+                "Idempotency-Key",
+                "Boş olmayan, geçerli bir GUID gönderilmelidir.");
+
+            return ValidationProblem();
+        }
+
         var command = new SubmitOrderCommand(
             Guid.NewGuid(),
             request.Quantity,
             request.LimitPrice,
-            request.Side!.Value);
+            request.Side!.Value,
+            key);
 
         try
         {
             var engine = _engineHost.Engine;
 
-            var trades = await engine.SubmitAsync(command);
+            var result = await engine.SubmitAsync(command);
 
-            var tradeResponses = trades
+            var tradeResponses = result.Trades
                 .Select(trade => new TradeResponse(
                     BuyOrderId: trade.BuyOrderId,
                     SellOrderId: trade.SellOrderId,
@@ -53,10 +70,18 @@ public sealed class OrdersController : ControllerBase
                 .ToArray();
 
             var response = new SubmitOrderResponse(
-                command.OrderId,
+                result.OrderId,
                 tradeResponses);
 
             return Ok(response);
+        }
+        catch (IdempotencyConflictException)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Idempotency anahtarı çakışması.",
+                detail:
+                    "Bu anahtar daha önce farklı emir içeriğiyle kullanıldı.");
         }
         catch (InvalidOperationException)
             when (!_engineHost.IsReady)

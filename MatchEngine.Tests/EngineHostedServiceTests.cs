@@ -82,12 +82,14 @@ public class EngineHostedServiceTests
 
                 var engine = engineHost.Engine;
 
-                var trades = await engine.SubmitAsync(
+                var result = await engine.SubmitAsync(
                     new SubmitOrderCommand(
                         buyId, 2, 100, OrderSide.Buy))
                     .WaitAsync(TimeSpan.FromSeconds(10));
 
-                var trade = Assert.Single(trades);
+                Assert.Equal(buyId, result.OrderId);
+
+                var trade = Assert.Single(result.Trades);
 
                 Assert.Equal(100, trade.Price);
                 Assert.Equal(2, trade.Quantity);

@@ -12,7 +12,8 @@ namespace MatchEngine.Persistence
         public int? Quantity { get; private set; }
         public int? LimitPrice { get; private set; }
         public OrderSide? Side { get; private set; }
-
+        public Guid? IdempotencyKey { get; private set; }
+        public string? ResultJson { get; private set; }
         private OrderCommandEntity()
         { 
         }
@@ -22,7 +23,9 @@ namespace MatchEngine.Persistence
             Guid orderId,
             int? quantity,
             int? limitPrice,
-            OrderSide? side
+            OrderSide? side,
+            Guid? idempotencyKey=null
+
 
             )
         {
@@ -31,6 +34,7 @@ namespace MatchEngine.Persistence
             Quantity = quantity;
             LimitPrice = limitPrice;
             Side = side;
+            IdempotencyKey = idempotencyKey;
         }
     }
 }

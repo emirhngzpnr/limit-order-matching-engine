@@ -293,17 +293,20 @@ namespace MatchEngine.Tests
 
                     var processor = new OrderCommandProcessor(store, liveBook);
 
-                    var sellTrades = await processor.SubmitAsync(
+                    var sellResult = await processor.SubmitAsync(
                         new SubmitOrderCommand(
                             sellId, 5, 100, OrderSide.Sell));
 
-                    Assert.Empty(sellTrades);
+                    Assert.Equal(sellId, sellResult.OrderId);
+                    Assert.Empty(sellResult.Trades);
 
-                    var buyTrades = await processor.SubmitAsync(
+                    var buyResult = await processor.SubmitAsync(
                         new SubmitOrderCommand(
                             buyId, 2, 100, OrderSide.Buy));
 
-                    var trade = Assert.Single(buyTrades);
+                    Assert.Equal(buyId, buyResult.OrderId);
+
+                    var trade = Assert.Single(buyResult.Trades);
 
                     Assert.Equal(100, trade.Price);
                     Assert.Equal(2, trade.Quantity);
@@ -380,11 +383,13 @@ namespace MatchEngine.Tests
                         new SubmitOrderCommand(
                             sellId, 5, 100, OrderSide.Sell));
 
-                    var trades = await processor.SubmitAsync(
+                    var result = await processor.SubmitAsync(
                         new SubmitOrderCommand(
                             buyId, 2, 100, OrderSide.Buy));
 
-                    var trade = Assert.Single(trades);
+                    Assert.Equal(buyId, result.OrderId);
+
+                    var trade = Assert.Single(result.Trades);
                     Assert.Equal(2, trade.Quantity);
 
                     var waitingSell = Assert.Single(liveBook.GetSellOrders());
