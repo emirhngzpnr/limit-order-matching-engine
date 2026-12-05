@@ -1,14 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Net.WebSockets;
-using System.Text;
-
+﻿
 namespace MatchEngine
 {
     public class OrderBook
     {
         private readonly List<RestingOrder> _buyOrders = new();
         private readonly List<RestingOrder> _sellOrders = new();
+        public const int MaxSnapshotOrdersPerSide = 100;
 
         public IReadOnlyList<Trade> Submit(Order order)
         {
@@ -135,6 +132,35 @@ namespace MatchEngine
                     .ToArray();
         }
 
+        public OrderBookSnapshot GetSnapshot(int limit)
+        {
+            if (limit < 1 || limit > MaxSnapshotOrdersPerSide)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(limit),
+                    $"Limit 1 ile {MaxSnapshotOrdersPerSide} arasında olmalıdır.");
+            }
+
+            var buyOrders = _buyOrders
+                .OrderByDescending(order => order.Order.LimitPrice)
+                .Take(limit)
+                .Select(order => new OrderSnapshot(
+                    order.Order,
+                    order.RemainingQuantity))
+                .ToArray();
+
+            var sellOrders = _sellOrders
+                .OrderBy(order => order.Order.LimitPrice)
+                .Take(limit)
+                .Select(order => new OrderSnapshot(
+                    order.Order,
+                    order.RemainingQuantity))
+                .ToArray();
+
+            return new OrderBookSnapshot(
+                buyOrders,
+                sellOrders);
+        }
 
     }
 }

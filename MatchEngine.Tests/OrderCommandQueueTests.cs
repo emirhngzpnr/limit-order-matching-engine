@@ -364,6 +364,10 @@ public class OrderCommandQueueTests
         queue.Complete();
 
         await Assert.ThrowsAsync<ChannelClosedException>(
+            () => queue.GetSnapshotAsync()
+                .WaitAsync(TimeSpan.FromSeconds(10)));
+
+        await Assert.ThrowsAsync<ChannelClosedException>(
             () => queue.SubmitAsync(
                 new SubmitOrderCommand(
                     Guid.NewGuid(), 5, 100, OrderSide.Buy))
@@ -378,4 +382,113 @@ public class OrderCommandQueueTests
         Assert.Empty(book.GetBuyOrders());
         Assert.Empty(book.GetSellOrders());
     }
+
+    [Fact]
+    public async Task Queue_CapturesSnapshotsInOrderWithoutPersistingQueries()
+    {
+        var store = new RecordingOrderCommandStore();
+        var book = new OrderBook();
+        var processor = new OrderCommandProcessor(store, book);
+
+        var queue = new OrderCommandQueue(processor, capacity: 6);
+
+        var sellCommand = new SubmitOrderCommand(
+            Guid.NewGuid(), 5, 100, OrderSide.Sell);
+
+        var buyCommand = new SubmitOrderCommand(
+            Guid.NewGuid(), 2, 100, OrderSide.Buy);
+
+        var cancelCommand = new CancelOrderCommand(
+            sellCommand.OrderId);
+
+        // Tüketici başlamadan işlem sırasını hazırla.
+        var sellTask = queue.SubmitAsync(sellCommand);
+        var beforeMatchTask = queue.GetSnapshotAsync();
+
+        var buyTask = queue.SubmitAsync(buyCommand);
+        var afterMatchTask = queue.GetSnapshotAsync();
+
+        var cancelTask = queue.CancelAsync(cancelCommand);
+        var afterCancelTask = queue.GetSnapshotAsync();
+
+        queue.Complete();
+
+        var consumerTask = queue.RunAsync();
+
+        await Task.WhenAll(
+            sellTask,
+            beforeMatchTask,
+            buyTask,
+            afterMatchTask,
+            cancelTask,
+            afterCancelTask,
+            consumerTask)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Empty((await sellTask).Trades);
+        Assert.Equal(2, Assert.Single((await buyTask).Trades).Quantity);
+        Assert.True(await cancelTask);
+
+        var beforeMatch = await beforeMatchTask;
+        var afterMatch = await afterMatchTask;
+        var afterCancel = await afterCancelTask;
+
+        var originalSell = Assert.Single(beforeMatch.SellOrders);
+
+        Assert.Equal(sellCommand.OrderId, originalSell.Order.Id);
+        Assert.Equal(5, originalSell.RemainingQuantity);
+        Assert.Empty(beforeMatch.BuyOrders);
+
+        var partiallyFilledSell = Assert.Single(afterMatch.SellOrders);
+
+        Assert.Equal(sellCommand.OrderId, partiallyFilledSell.Order.Id);
+        Assert.Equal(3, partiallyFilledSell.RemainingQuantity);
+        Assert.Empty(afterMatch.BuyOrders);
+
+        Assert.Empty(afterCancel.SellOrders);
+        Assert.Empty(afterCancel.BuyOrders);
+
+        // Yalnızca satış, alış ve iptal kaydedilmeli.
+        Assert.Collection(
+            store.Commands,
+            command => Assert.Equal<OrderCommand>(sellCommand, command),
+            command => Assert.Equal<OrderCommand>(buyCommand, command),
+            command => Assert.Equal<OrderCommand>(cancelCommand, command));
+    }
+
+    [Fact]
+    public async Task Queue_FailsPendingSnapshotWhenPersistenceFails()
+    {
+        var store = new FailingOrderCommandStore();
+        var book = new OrderBook();
+        var processor = new OrderCommandProcessor(store, book);
+
+        var queue = new OrderCommandQueue(processor, capacity: 2);
+
+        var submitTask = queue.SubmitAsync(
+            new SubmitOrderCommand(
+                Guid.NewGuid(), 5, 100, OrderSide.Sell));
+
+        var snapshotTask = queue.GetSnapshotAsync();
+
+        var consumerTask = queue.RunAsync();
+
+        var timeout = TimeSpan.FromSeconds(10);
+
+        await Assert.ThrowsAsync<IOException>(
+            () => submitTask.WaitAsync(timeout));
+
+        await Assert.ThrowsAsync<IOException>(
+            () => snapshotTask.WaitAsync(timeout));
+
+        await Assert.ThrowsAsync<IOException>(
+            () => consumerTask.WaitAsync(timeout));
+
+        Assert.Equal(1, store.AppendCallCount);
+        Assert.True(processor.RequiresRecovery);
+
+        Assert.Empty(book.GetBuyOrders());
+        Assert.Empty(book.GetSellOrders());
+    }
+
 }

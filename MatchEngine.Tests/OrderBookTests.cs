@@ -414,5 +414,83 @@ namespace MatchEngine.Tests
             Assert.Empty(bookAfterCancel.GetSellOrders());
             Assert.Empty(bookAfterCancel.GetBuyOrders());
         }
+
+        [Fact]
+        public void GetSnapshot_ReturnsBestOrdersWithinLimit()
+        {
+            var book = new OrderBook();
+
+            book.Submit(new Order(5, 99, OrderSide.Buy));
+            book.Submit(new Order(5, 101, OrderSide.Buy));
+
+            book.Submit(new Order(5, 105, OrderSide.Sell));
+            book.Submit(new Order(5, 104, OrderSide.Sell));
+
+            var snapshot = book.GetSnapshot(limit: 1);
+
+            var buy = Assert.Single(snapshot.BuyOrders);
+            var sell = Assert.Single(snapshot.SellOrders);
+
+            Assert.Equal(101, buy.Order.LimitPrice);
+            Assert.Equal(104, sell.Order.LimitPrice);
+
+            // Görüntüyü sınırlamak gerçek defterden emir silmemeli.
+            Assert.Equal(2, book.GetBuyOrders().Length);
+            Assert.Equal(2, book.GetSellOrders().Length);
+        }
+
+        [Fact]
+        public void GetSnapshot_PreservesArrivalOrderWhenPricesAreEqual()
+        {
+            var book = new OrderBook();
+
+            var first = new Order(5, 100, OrderSide.Buy);
+            var second = new Order(3, 100, OrderSide.Buy);
+
+            book.Submit(first);
+            book.Submit(second);
+
+            var snapshot = book.GetSnapshot(limit: 2);
+
+            Assert.Equal(2, snapshot.BuyOrders.Count);
+            Assert.Same(first, snapshot.BuyOrders[0].Order);
+            Assert.Same(second, snapshot.BuyOrders[1].Order);
+        }
+
+        [Fact]
+        public void GetSnapshot_PreservesEarlierRemainingQuantity()
+        {
+            var book = new OrderBook();
+
+            var sell = new Order(5, 100, OrderSide.Sell);
+            book.Submit(sell);
+
+            var before = book.GetSnapshot(limit: 10);
+
+            book.Submit(new Order(2, 100, OrderSide.Buy));
+
+            var after = book.GetSnapshot(limit: 10);
+
+            var earlierSell = Assert.Single(before.SellOrders);
+            var currentSell = Assert.Single(after.SellOrders);
+
+            Assert.Equal(5, earlierSell.RemainingQuantity);
+            Assert.Equal(3, currentSell.RemainingQuantity);
+
+            Assert.Equal(sell.Id, earlierSell.Order.Id);
+            Assert.Equal(sell.Id, currentSell.Order.Id);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        [InlineData(OrderBook.MaxSnapshotOrdersPerSide + 1)]
+        public void GetSnapshot_RejectsInvalidLimit(int limit)
+        {
+            var book = new OrderBook();
+
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => book.GetSnapshot(limit));
+        }
     }
 }

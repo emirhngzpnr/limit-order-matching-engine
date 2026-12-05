@@ -131,4 +131,15 @@ public class OrderCommandProcessor
 
         return cancelled;
     }
+
+    public OrderBookSnapshot GetSnapshot(int limit)
+    {
+        if (_requiresRecovery)
+        {
+            throw new InvalidOperationException(
+                "İşlemeye devam etmeden önce motor geri yüklenmelidir.");
+        }
+
+        return _book.GetSnapshot(limit);
+    }
 }

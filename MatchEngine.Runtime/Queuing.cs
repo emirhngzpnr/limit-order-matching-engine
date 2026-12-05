@@ -11,3 +11,8 @@ internal sealed record QueuedCancelOrder(
     CancelOrderCommand Command,
     TaskCompletionSource<bool> Completion)
     : QueuedOrderCommand;
+
+internal sealed record QueuedGetSnapshot(
+    int Limit,
+    TaskCompletionSource<OrderBookSnapshot> Completion)
+    : QueuedOrderCommand;

@@ -6,14 +6,26 @@ using MatchEngine.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using MatchEngine.Api.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using MatchEngine.Api.Contracts.OrderBook;
 
 namespace MatchEngine.Tests;
 
 public class OrdersApiTests : IAsyncLifetime
 {
+    private static readonly JsonSerializerOptions ResponseJsonOptions =
+        new(JsonSerializerDefaults.Web)
+        {
+            Converters =
+            {
+                new JsonStringEnumConverter(allowIntegerValues: false)
+            }
+        };
+
     private readonly DbContextOptions<MatchEngineDbContext> _options;
     private readonly string _testConnectionString;
     private OrdersApiFactory _factory;
@@ -741,5 +753,158 @@ public class OrdersApiTests : IAsyncLifetime
             1,
             await context.OrderCommands.CountAsync(
                 command => command.IdempotencyKey == key));
+    }
+
+    [Fact]
+    public async Task GetOrderBook_ReturnsBestOrdersWithinLimitWithoutPersistingQuery()
+    {
+        var orders = new[]
+        {
+        new { quantity = 5, limitPrice = 99, side = "Buy" },
+        new { quantity = 5, limitPrice = 101, side = "Buy" },
+        new { quantity = 5, limitPrice = 105, side = "Sell" },
+        new { quantity = 5, limitPrice = 104, side = "Sell" }
+    };
+
+        foreach (var order in orders)
+        {
+            using var response = await PostOrderAsync(order);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        using var snapshotResponse = await _client.GetAsync(
+            "/order-book?limit=1");
+
+        Assert.Equal(HttpStatusCode.OK, snapshotResponse.StatusCode);
+
+        var snapshot = await snapshotResponse.Content
+            .ReadFromJsonAsync<OrderBookResponse>(ResponseJsonOptions);
+
+        Assert.NotNull(snapshot);
+
+        var buy = Assert.Single(snapshot.BuyOrders);
+        var sell = Assert.Single(snapshot.SellOrders);
+
+        Assert.Equal(101, buy.LimitPrice);
+        Assert.Equal(OrderSide.Buy, buy.Side);
+
+        Assert.Equal(104, sell.LimitPrice);
+        Assert.Equal(OrderSide.Sell, sell.Side);
+
+        await using var context =
+            new MatchEngineDbContext(_options);
+
+        // Dört gönderme kaydı; görüntüleme yeni komut eklememeli.
+        Assert.Equal(4, await context.OrderCommands.CountAsync());
+    }
+
+    [Fact]
+    public async Task GetOrderBook_ReflectsPartialFillAndCancellation()
+    {
+        using var sellResponse = await PostOrderAsync(new
+        {
+            quantity = 5,
+            limitPrice = 100,
+            side = "Sell"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, sellResponse.StatusCode);
+
+        var sell = await sellResponse.Content
+            .ReadFromJsonAsync<SubmitOrderResponse>();
+
+        Assert.NotNull(sell);
+
+        using var buyResponse = await PostOrderAsync(new
+        {
+            quantity = 2,
+            limitPrice = 100,
+            side = "Buy"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, buyResponse.StatusCode);
+
+        using var beforeCancelResponse = await _client.GetAsync(
+            "/order-book");
+
+        Assert.Equal(HttpStatusCode.OK, beforeCancelResponse.StatusCode);
+
+        var beforeCancel = await beforeCancelResponse.Content
+            .ReadFromJsonAsync<OrderBookResponse>(ResponseJsonOptions);
+
+        Assert.NotNull(beforeCancel);
+        Assert.Empty(beforeCancel.BuyOrders);
+
+        var waitingSell = Assert.Single(beforeCancel.SellOrders);
+
+        Assert.Equal(sell.OrderId, waitingSell.OrderId);
+        Assert.Equal(5, waitingSell.Quantity);
+        Assert.Equal(3, waitingSell.RemainingQuantity);
+
+        using var cancelResponse = await _client.DeleteAsync(
+            $"/orders/{sell.OrderId}");
+
+        Assert.Equal(HttpStatusCode.NoContent, cancelResponse.StatusCode);
+
+        using var afterCancelResponse = await _client.GetAsync(
+            "/order-book");
+
+        Assert.Equal(HttpStatusCode.OK, afterCancelResponse.StatusCode);
+
+        var afterCancel = await afterCancelResponse.Content
+            .ReadFromJsonAsync<OrderBookResponse>(ResponseJsonOptions);
+
+        Assert.NotNull(afterCancel);
+        Assert.Empty(afterCancel.BuyOrders);
+        Assert.Empty(afterCancel.SellOrders);
+
+        await using var context =
+            new MatchEngineDbContext(_options);
+
+        // Satış, alış ve iptal. İki GET isteği kayıt oluşturmamalı.
+        Assert.Equal(3, await context.OrderCommands.CountAsync());
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("101")]
+    [InlineData("abc")]
+    public async Task GetOrderBook_Returns400ForInvalidLimit(string limit)
+    {
+        using var response = await _client.GetAsync(
+            $"/order-book?limit={limit}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ValidationProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.NotEmpty(problem.Errors);
+    }
+
+    [Fact]
+    public async Task GetOrderBook_Returns503WhenEngineIsStopped()
+    {
+        var engineHost = _factory.Services
+            .GetRequiredService<EngineHostedService>();
+
+        await engineHost.StopAsync(CancellationToken.None);
+
+        using var response = await _client.GetAsync("/order-book");
+
+        Assert.Equal(
+            HttpStatusCode.ServiceUnavailable,
+            response.StatusCode);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<ProblemDetails>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(503, problem.Status);
+        Assert.Equal("Motor kullanılamıyor.", problem.Title);
     }
 }

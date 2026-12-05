@@ -74,6 +74,9 @@ public class OrderEngineTests
         Assert.True(engine.Completion.IsCompletedSuccessfully);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
+            () => engine.GetSnapshotAsync());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
             () => engine.SubmitAsync(
                 new SubmitOrderCommand(
                     Guid.NewGuid(), 5, 100, OrderSide.Buy)));

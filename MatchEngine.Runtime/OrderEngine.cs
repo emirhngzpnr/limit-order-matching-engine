@@ -65,6 +65,13 @@ public sealed class OrderEngine
         return await _queue.CancelAsync(command);
     }
 
+    public async Task<OrderBookSnapshot> GetSnapshotAsync(int limit = 50)
+    {
+        ThrowIfUnavailable();
+
+        return await _queue.GetSnapshotAsync(limit);
+    }
+
     public Task StopAsync()
     {
         Interlocked.Exchange(ref _stopRequested, 1);

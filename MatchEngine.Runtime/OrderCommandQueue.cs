@@ -96,6 +96,14 @@ public class OrderCommandQueue
                                 break;
                             }
 
+                        case QueuedGetSnapshot query:
+                            {
+                                var snapshot = _processor.GetSnapshot(query.Limit);
+
+                                query.Completion.TrySetResult(snapshot);
+                                break;
+                            }
+
                         default:
                             throw new InvalidOperationException(
                                 "Desteklenmeyen kuyruk isteği.");
@@ -138,7 +146,31 @@ public class OrderCommandQueue
             case QueuedCancelOrder cancel:
                 cancel.Completion.TrySetException(exception);
                 break;
+
+            case QueuedGetSnapshot query:
+                query.Completion.TrySetException(exception);
+                break;
         }
+    }
+
+    public async Task<OrderBookSnapshot> GetSnapshotAsync(int limit = 50)
+    {
+        if (limit < 1 || limit > OrderBook.MaxSnapshotOrdersPerSide)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(limit),
+                $"Limit 1 ile {OrderBook.MaxSnapshotOrdersPerSide} " +
+                "arasında olmalıdır.");
+        }
+
+        var completion = new TaskCompletionSource<OrderBookSnapshot>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var request = new QueuedGetSnapshot(limit, completion);
+
+        await _channel.Writer.WriteAsync(request);
+
+        return await completion.Task;
     }
 
     public void Complete()
