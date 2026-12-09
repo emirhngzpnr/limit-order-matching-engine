@@ -1,18 +1,24 @@
-﻿
-namespace MatchEngine
+﻿namespace MatchEngine
 {
     public class OrderBook
     {
-        private readonly LinkedList<RestingOrder> _buyOrders = new();
-        private readonly LinkedList<RestingOrder> _sellOrders = new();
+        public const int MaxSnapshotOrdersPerSide = 100;
 
+        // Alış fiyatları: yüksekten düşüğe.
+        private readonly SortedDictionary<int, PriceLevel> _buyLevels =
+            new(Comparer<int>.Create(
+                (first, second) => second.CompareTo(first)));
+
+        // Satış fiyatları: düşükten yükseğe.
+        private readonly SortedDictionary<int, PriceLevel> _sellLevels =
+            new();
+
+        // Emir kimliğinden doğrudan listedeki düğüme ulaşırız.
         private readonly Dictionary<Guid, LinkedListNode<RestingOrder>>
             _ordersById = new();
-        public const int MaxSnapshotOrdersPerSide = 100;
 
         public IReadOnlyList<Trade> Submit(Order order)
         {
-
             ArgumentNullException.ThrowIfNull(order);
 
             if (order.Side != OrderSide.Buy &&
@@ -28,95 +34,60 @@ namespace MatchEngine
                     nameof(order));
             }
 
-            #region     Alış İşlemleri
-            if (order.Side == OrderSide.Buy)
+            bool isBuy = order.Side == OrderSide.Buy;
+
+            var oppositeLevels = isBuy
+                ? _sellLevels
+                : _buyLevels;
+
+            var incoming = new RestingOrder(order);
+            var trades = new List<Trade>();
+
+            while (incoming.RemainingQuantity > 0 &&
+                   oppositeLevels.Count > 0)
             {
-                var incomingBuy = new RestingOrder(order);
-                var trades = new List<Trade>();
+                var bestLevel = oppositeLevels.First().Value;
 
-                while (incomingBuy.RemainingQuantity > 0)
+                bool pricesMatch = isBuy
+                    ? bestLevel.Price <= order.LimitPrice
+                    : bestLevel.Price >= order.LimitPrice;
+
+                if (!pricesMatch)
                 {
-                    var sellOrder = _sellOrders
-                        .Where(sell => sell.Order.LimitPrice <= order.LimitPrice)
-                        .OrderBy(sell => sell.Order.LimitPrice)
-                        .FirstOrDefault();
-
-                    if (sellOrder == null)
-                    {
-                        break;
-                    }
-
-                    int filledQuantity = Math.Min(
-                        incomingBuy.RemainingQuantity,
-                        sellOrder.RemainingQuantity);
-
-                    incomingBuy.Fill(filledQuantity);
-                    sellOrder.Fill(filledQuantity);
-
-                    trades.Add(new Trade(sellOrder.Order.LimitPrice, filledQuantity, sellOrder.Order.Id, order.Id));
-
-                    if (sellOrder.RemainingQuantity == 0)
-                    {
-                        RemoveRestingOrder(
-                            _ordersById[sellOrder.Order.Id]);
-                    }
+                    break;
                 }
 
-                if (incomingBuy.RemainingQuantity > 0)
-                {
-                    AddRestingOrder(incomingBuy);
-                }
+                var restingNode = bestLevel.Orders.First
+                    ?? throw new InvalidOperationException(
+                        "Fiyat seviyesi boş olmamalıdır.");
 
-                return trades;
+                var resting = restingNode.Value;
+
+                int filledQuantity = Math.Min(
+                    incoming.RemainingQuantity,
+                    resting.RemainingQuantity);
+
+                incoming.Fill(filledQuantity);
+                resting.Fill(filledQuantity);
+
+                trades.Add(new Trade(
+                    price: bestLevel.Price,
+                    quantity: filledQuantity,
+                    sellOrderId: isBuy ? resting.Order.Id : order.Id,
+                    buyOrderId: isBuy ? order.Id : resting.Order.Id));
+
+                if (resting.RemainingQuantity == 0)
+                {
+                    RemoveRestingOrder(restingNode);
+                }
             }
-            #endregion
 
-            #region  Satış İşlemleri
-            else if (order.Side == OrderSide.Sell)
+            if (incoming.RemainingQuantity > 0)
             {
-                var incomingSell = new RestingOrder(order);
-                var trades = new List<Trade>();
-
-                while (incomingSell.RemainingQuantity > 0)
-                {
-                    var buyOrder = _buyOrders.Where(
-                  buy =>
-                  buy.Order.LimitPrice >= order.LimitPrice
-                  )
-                  .OrderByDescending(buy => buy.Order.LimitPrice)
-                  .FirstOrDefault();
-
-                    if (buyOrder == null)
-                    {
-                        break;
-                    }
-                    int filledQuantity = Math.Min(
-                        incomingSell.RemainingQuantity,
-                        buyOrder.RemainingQuantity);
-
-                    incomingSell.Fill(filledQuantity);
-                    buyOrder.Fill(filledQuantity);
-
-                    trades.Add(new Trade(buyOrder.Order.LimitPrice, filledQuantity, order.Id, buyOrder.Order.Id));
-
-                    if (buyOrder.RemainingQuantity == 0)
-                    {
-                        RemoveRestingOrder(
-                            _ordersById[buyOrder.Order.Id]);
-                    }
-                }
-
-
-                if (incomingSell.RemainingQuantity > 0)
-                {
-                    AddRestingOrder(incomingSell);
-                }
-                return trades;
-
+                AddRestingOrder(incoming);
             }
-            #endregion
 
-            return Array.Empty<Trade>();
+            return trades;
         }
 
         public bool Cancel(Guid orderId)
@@ -130,17 +101,23 @@ namespace MatchEngine
 
             return true;
         }
+
         public OrderSnapshot[] GetBuyOrders()
         {
-            return _buyOrders
-                   .Select(buy => new OrderSnapshot(buy.Order, buy.RemainingQuantity))
-                   .ToArray();
+            return EnumerateOrders(_buyLevels)
+                .Select(order => new OrderSnapshot(
+                    order.Order,
+                    order.RemainingQuantity))
+                .ToArray();
         }
+
         public OrderSnapshot[] GetSellOrders()
         {
-            return _sellOrders
-                    .Select(sell => new OrderSnapshot(sell.Order, sell.RemainingQuantity))
-                    .ToArray();
+            return EnumerateOrders(_sellLevels)
+                .Select(order => new OrderSnapshot(
+                    order.Order,
+                    order.RemainingQuantity))
+                .ToArray();
         }
 
         public OrderBookSnapshot GetSnapshot(int limit)
@@ -152,48 +129,66 @@ namespace MatchEngine
                     $"Limit 1 ile {MaxSnapshotOrdersPerSide} arasında olmalıdır.");
             }
 
-            var buyOrders = _buyOrders
-                .OrderByDescending(order => order.Order.LimitPrice)
+            var buys = EnumerateOrders(_buyLevels)
                 .Take(limit)
                 .Select(order => new OrderSnapshot(
                     order.Order,
                     order.RemainingQuantity))
                 .ToArray();
 
-            var sellOrders = _sellOrders
-                .OrderBy(order => order.Order.LimitPrice)
+            var sells = EnumerateOrders(_sellLevels)
                 .Take(limit)
                 .Select(order => new OrderSnapshot(
                     order.Order,
                     order.RemainingQuantity))
                 .ToArray();
 
-            return new OrderBookSnapshot(
-                buyOrders,
-                sellOrders);
+            return new OrderBookSnapshot(buys, sells);
         }
 
-        private void AddRestingOrder(RestingOrder order)
+        private void AddRestingOrder(RestingOrder resting)
         {
-            var targetList = order.Order.Side == OrderSide.Buy
-                ? _buyOrders
-                : _sellOrders;
+            var levels = resting.Order.Side == OrderSide.Buy
+                ? _buyLevels
+                : _sellLevels;
 
-            var node = targetList.AddLast(order);
+            int price = resting.Order.LimitPrice;
 
-            _ordersById.Add(order.Order.Id, node);
+            if (!levels.TryGetValue(price, out var level))
+            {
+                level = new PriceLevel(price);
+                levels.Add(price, level);
+            }
+
+            var node = level.Orders.AddLast(resting);
+
+            _ordersById.Add(resting.Order.Id, node);
         }
 
         private void RemoveRestingOrder(
-          LinkedListNode<RestingOrder> node)
+            LinkedListNode<RestingOrder> node)
         {
-            var list = node.List
-                ?? throw new InvalidOperationException(
-                    "Emir düğümü bekleyen emir listesinde bulunmuyor.");
+            var resting = node.Value;
 
-            list.Remove(node);
+            var levels = resting.Order.Side == OrderSide.Buy
+                ? _buyLevels
+                : _sellLevels;
 
-            _ordersById.Remove(node.Value.Order.Id);
+            var level = levels[resting.Order.LimitPrice];
+
+            level.Orders.Remove(node);
+            _ordersById.Remove(resting.Order.Id);
+
+            if (level.Orders.Count == 0)
+            {
+                levels.Remove(level.Price);
+            }
+        }
+
+        private static IEnumerable<RestingOrder> EnumerateOrders(
+            SortedDictionary<int, PriceLevel> levels)
+        {
+            return levels.Values.SelectMany(level => level.Orders);
         }
     }
 }

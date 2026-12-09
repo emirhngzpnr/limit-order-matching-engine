@@ -632,5 +632,175 @@ namespace MatchEngine.Tests
             Assert.Empty(book.GetBuyOrders());
             Assert.Empty(book.GetSellOrders());
         }
+
+        [Theory]
+        [InlineData(OrderSide.Sell, 100, 101)]
+        [InlineData(OrderSide.Buy, 101, 100)]
+        public void Cancel_LastOrderAtBestPriceAllowsMatchingNextLevel(
+    OrderSide waitingSide,
+    int bestPrice,
+    int nextPrice)
+        {
+            var book = new OrderBook();
+
+            var bestOrder = new Order(5, bestPrice, waitingSide);
+            var nextOrder = new Order(5, nextPrice, waitingSide);
+
+            book.Submit(bestOrder);
+            book.Submit(nextOrder);
+
+            Assert.True(book.Cancel(bestOrder.Id));
+
+            var afterCancel = book.GetSnapshot(limit: 10);
+
+            var waitingOrders = waitingSide == OrderSide.Sell
+                ? afterCancel.SellOrders
+                : afterCancel.BuyOrders;
+
+            var waitingOrder = Assert.Single(waitingOrders);
+            Assert.Equal(nextOrder.Id, waitingOrder.Order.Id);
+
+            var incomingSide = waitingSide == OrderSide.Sell
+                ? OrderSide.Buy
+                : OrderSide.Sell;
+
+            var incomingOrder = new Order(5, nextPrice, incomingSide);
+
+            var trades = book.Submit(incomingOrder);
+
+            var trade = Assert.Single(trades);
+
+            Assert.Equal(nextPrice, trade.Price);
+            Assert.Equal(5, trade.Quantity);
+
+            Assert.Equal(
+                waitingSide == OrderSide.Buy ? nextOrder.Id : incomingOrder.Id,
+                trade.BuyOrderId);
+
+            Assert.Equal(
+                waitingSide == OrderSide.Sell ? nextOrder.Id : incomingOrder.Id,
+                trade.SellOrderId);
+
+            Assert.Empty(book.GetBuyOrders());
+            Assert.Empty(book.GetSellOrders());
+        }
+
+        [Theory]
+        [InlineData(OrderSide.Sell, 100, 101)]
+        [InlineData(OrderSide.Buy, 101, 100)]
+        public void Submit_ContinuesToNextPriceLevelWhenBestLevelIsFilled(
+    OrderSide waitingSide,
+    int bestPrice,
+    int nextPrice)
+        {
+            var book = new OrderBook();
+
+            var bestOrder = new Order(2, bestPrice, waitingSide);
+            var nextOrder = new Order(4, nextPrice, waitingSide);
+
+            // Daha kötü fiyatı önce ekleyerek fiyat önceliğini de sınarız.
+            book.Submit(nextOrder);
+            book.Submit(bestOrder);
+
+            var incomingSide = waitingSide == OrderSide.Sell
+                ? OrderSide.Buy
+                : OrderSide.Sell;
+
+            var incomingOrder = new Order(5, nextPrice, incomingSide);
+
+            var trades = book.Submit(incomingOrder);
+
+            Assert.Collection(
+                trades,
+                first =>
+                {
+                    Assert.Equal(bestPrice, first.Price);
+                    Assert.Equal(2, first.Quantity);
+                },
+                second =>
+                {
+                    Assert.Equal(nextPrice, second.Price);
+                    Assert.Equal(3, second.Quantity);
+                });
+
+            var snapshot = book.GetSnapshot(limit: 10);
+
+            var waitingOrders = waitingSide == OrderSide.Sell
+                ? snapshot.SellOrders
+                : snapshot.BuyOrders;
+
+            var remainingOrder = Assert.Single(waitingOrders);
+
+            Assert.Equal(nextOrder.Id, remainingOrder.Order.Id);
+            Assert.Equal(1, remainingOrder.RemainingQuantity);
+
+            var incomingSideOrders = waitingSide == OrderSide.Sell
+                ? snapshot.BuyOrders
+                : snapshot.SellOrders;
+
+            Assert.Empty(incomingSideOrders);
+
+            // Tamamen gerçekleşmiş emir artık iptal edilemez.
+            Assert.False(book.Cancel(bestOrder.Id));
+        }
+
+        [Theory]
+        [InlineData(OrderSide.Sell)]
+        [InlineData(OrderSide.Buy)]
+        public void Submit_PreservesFifoWhenPriceLevelIsRecreated(
+    OrderSide waitingSide)
+        {
+            var book = new OrderBook();
+
+            var originalOrder = new Order(2, 100, waitingSide);
+
+            book.Submit(originalOrder);
+
+            Assert.True(book.Cancel(originalOrder.Id));
+            Assert.Empty(book.GetBuyOrders());
+            Assert.Empty(book.GetSellOrders());
+
+            var firstOrder = new Order(2, 100, waitingSide);
+            var secondOrder = new Order(2, 100, waitingSide);
+
+            book.Submit(firstOrder);
+            book.Submit(secondOrder);
+
+            var incomingSide = waitingSide == OrderSide.Sell
+                ? OrderSide.Buy
+                : OrderSide.Sell;
+
+            var incomingOrder = new Order(2, 100, incomingSide);
+
+            var trades = book.Submit(incomingOrder);
+
+            var trade = Assert.Single(trades);
+
+            Assert.Equal(100, trade.Price);
+            Assert.Equal(2, trade.Quantity);
+
+            var matchedWaitingOrderId = waitingSide == OrderSide.Sell
+                ? trade.SellOrderId
+                : trade.BuyOrderId;
+
+            Assert.Equal(firstOrder.Id, matchedWaitingOrderId);
+
+            var snapshot = book.GetSnapshot(limit: 10);
+
+            var waitingOrders = waitingSide == OrderSide.Sell
+                ? snapshot.SellOrders
+                : snapshot.BuyOrders;
+
+            var remainingOrder = Assert.Single(waitingOrders);
+
+            Assert.Equal(secondOrder.Id, remainingOrder.Order.Id);
+            Assert.Equal(2, remainingOrder.RemainingQuantity);
+
+            var incomingSideOrders = waitingSide == OrderSide.Sell
+                ? snapshot.BuyOrders
+                : snapshot.SellOrders;
+
+            Assert.Empty(incomingSideOrders);
+        }
     }
 }

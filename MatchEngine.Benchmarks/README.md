@@ -44,5 +44,6 @@ Generated files under `BenchmarkDotNet.Artifacts/` are ignored by Git. Selected 
 
 - [2026-12-09 baseline](Baselines/2026-12-09/README.md)
 - [Linked list and ID index comparison](Baselines/linked-list-id-index/README.md)
+- [Sorted price levels comparison](Baselines/sorted-price-levels/README.md)
 
-The next optimization is sorted price levels with FIFO orders inside each level. Compare against both recorded versions before adding runtime metrics and controlled API load.
+Sorted price levels now preserve FIFO within each level. Add varied-price matching and cancellation workloads before drawing broader conclusions; the existing scenarios and reports remain available for comparison. Runtime metrics and controlled API load are later steps.
