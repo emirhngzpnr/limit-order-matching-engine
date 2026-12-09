@@ -12,6 +12,8 @@ dotnet run -c Release --project MatchEngine.Benchmarks -- --filter "*EmptyBookBe
 dotnet run -c Release --project MatchEngine.Benchmarks -- --filter "*MatchingBenchmarks*"
 dotnet run -c Release --project MatchEngine.Benchmarks -- --filter "*CancellationBenchmarks*"
 dotnet run -c Release --project MatchEngine.Benchmarks -- --filter "*SnapshotBenchmarks*"
+dotnet run -c Release --project MatchEngine.Benchmarks -- --filter "*PriceLevelMatchingBenchmarks*"
+dotnet run -c Release --project MatchEngine.Benchmarks -- --filter "*PriceLevelCancellationBenchmarks*"
 ```
 
 Use `--job short` only for an initial smoke run. Record the job configuration when comparing results. SQL connection settings are not needed.
@@ -25,6 +27,8 @@ Use `--job short` only for an initial smoke run. Record the job configuration wh
 | `CancelHeadAndRestoreBook` | Cancel the current first sell, reinsert it, and advance the cyclic index | Resting sells and their IDs |
 | `CancelTailAndRestoreBook` | Cancel the last sell and reinsert it at the end | Resting sells and their IDs |
 | `GetSnapshot` | Produce both sorted, limited sides of the book | 100 or 1,000 orders **per side**, with distinct, non-crossing prices |
+| `MatchBestPriceAndRestoreBook` | Match one buy at the best sell price, restore the consumed sell, advance the cyclic index | 1,000 sells distributed equally over 1, 10, 100 or 1,000 price levels |
+| `CancelAtBestPriceAndRestoreBook` | Cancel the first sell at the best price, restore it, advance the cyclic index | The same fixed order count and price-level distribution |
 
 Matching and cancellation measurements include reinsertion. They are not isolated `Submit` or `Cancel` timings. Reinsertion keeps the book size stable across invocations. Orders are reused only after removal, so there are no duplicate resting IDs. Cleanup checks verify book size and, where applicable, order/ID invariants.
 
@@ -45,5 +49,6 @@ Generated files under `BenchmarkDotNet.Artifacts/` are ignored by Git. Selected 
 - [2026-12-09 baseline](Baselines/2026-12-09/README.md)
 - [Linked list and ID index comparison](Baselines/linked-list-id-index/README.md)
 - [Sorted price levels comparison](Baselines/sorted-price-levels/README.md)
+- [Price-level count workloads](Baselines/price-level-count/README.md)
 
-Sorted price levels now preserve FIFO within each level. Add varied-price matching and cancellation workloads before drawing broader conclusions; the existing scenarios and reports remain available for comparison. Runtime metrics and controlled API load are later steps.
+Sorted price levels preserve FIFO within each level. The price-level count workloads keep 1,000 orders fixed and always operate at the best sell price. At 1,000 levels, each measured cycle removes and recreates a level; other parameter values retain the level. These scenarios do not isolate lookup cost or cover sell-side matching, random cancellation or multi-level sweeps. Runtime metrics and controlled API load are later steps.
