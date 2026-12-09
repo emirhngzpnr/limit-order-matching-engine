@@ -492,5 +492,145 @@ namespace MatchEngine.Tests
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => book.GetSnapshot(limit));
         }
+
+        [Theory]
+        [InlineData(OrderSide.Buy)]
+        [InlineData(OrderSide.Sell)]
+        public void Submit_RejectsDuplicateWaitingIdWithoutChangingBook(
+    OrderSide side)
+        {
+            var book = new OrderBook();
+
+            var original = new Order(5, 100, side);
+            book.Submit(original);
+
+            var oppositeSide = side == OrderSide.Buy
+                ? OrderSide.Sell
+                : OrderSide.Buy;
+
+            var duplicate = new Order(
+                original.Id,
+                2,
+                100,
+                oppositeSide);
+
+            Assert.Throws<ArgumentException>(
+                () => book.Submit(duplicate));
+
+            var waitingOrders = side == OrderSide.Buy
+                ? book.GetBuyOrders()
+                : book.GetSellOrders();
+
+            var oppositeOrders = side == OrderSide.Buy
+                ? book.GetSellOrders()
+                : book.GetBuyOrders();
+
+            var waiting = Assert.Single(waitingOrders);
+
+            Assert.Same(original, waiting.Order);
+            Assert.Equal(5, waiting.RemainingQuantity);
+            Assert.Empty(oppositeOrders);
+        }
+
+        [Theory]
+        [InlineData(OrderSide.Buy)]
+        [InlineData(OrderSide.Sell)]
+        public void Cancel_RemovesIndexEntryAndAllowsOrderToBeAddedAgain(
+    OrderSide side)
+        {
+            var book = new OrderBook();
+            var order = new Order(5, 100, side);
+
+            book.Submit(order);
+
+            Assert.True(book.Cancel(order.Id));
+            Assert.False(book.Cancel(order.Id));
+
+            // Eski indeks kaydı kalmışsa yeniden ekleme hata verir.
+            Assert.Empty(book.Submit(order));
+
+            Assert.True(book.Cancel(order.Id));
+
+            Assert.Empty(book.GetBuyOrders());
+            Assert.Empty(book.GetSellOrders());
+        }
+
+        [Theory]
+        [InlineData(OrderSide.Buy)]
+        [InlineData(OrderSide.Sell)]
+        public void Submit_RemovesFullyFilledOrderFromIndex(
+    OrderSide side)
+        {
+            var book = new OrderBook();
+
+            var resting = new Order(5, 100, side);
+
+            var oppositeSide = side == OrderSide.Buy
+                ? OrderSide.Sell
+                : OrderSide.Buy;
+
+            var incoming = new Order(5, 100, oppositeSide);
+
+            book.Submit(resting);
+
+            var trade = Assert.Single(book.Submit(incoming));
+
+            Assert.Equal(5, trade.Quantity);
+
+            Assert.False(book.Cancel(resting.Id));
+            Assert.False(book.Cancel(incoming.Id));
+
+            Assert.Empty(book.GetBuyOrders());
+            Assert.Empty(book.GetSellOrders());
+
+            // Tam gerçekleşen emrin eski indeks kaydı bulunmamalı.
+            Assert.Empty(book.Submit(resting));
+
+            var waitingOrders = side == OrderSide.Buy
+                ? book.GetBuyOrders()
+                : book.GetSellOrders();
+
+            var waiting = Assert.Single(waitingOrders);
+
+            Assert.Equal(resting.Id, waiting.Order.Id);
+            Assert.Equal(5, waiting.RemainingQuantity);
+        }
+
+        [Theory]
+        [InlineData(OrderSide.Buy)]
+        [InlineData(OrderSide.Sell)]
+        public void Cancel_FindsPartiallyFilledOrderThroughIndex(
+    OrderSide side)
+        {
+            var book = new OrderBook();
+
+            var resting = new Order(5, 100, side);
+
+            var oppositeSide = side == OrderSide.Buy
+                ? OrderSide.Sell
+                : OrderSide.Buy;
+
+            book.Submit(resting);
+
+            var trade = Assert.Single(
+                book.Submit(new Order(2, 100, oppositeSide)));
+
+            Assert.Equal(2, trade.Quantity);
+
+            var waitingOrders = side == OrderSide.Buy
+                ? book.GetBuyOrders()
+                : book.GetSellOrders();
+
+            var waiting = Assert.Single(waitingOrders);
+
+            Assert.Equal(resting.Id, waiting.Order.Id);
+            Assert.Equal(3, waiting.RemainingQuantity);
+
+            Assert.True(book.Cancel(resting.Id));
+            Assert.False(book.Cancel(resting.Id));
+
+            Assert.Empty(book.GetBuyOrders());
+            Assert.Empty(book.GetSellOrders());
+        }
     }
 }

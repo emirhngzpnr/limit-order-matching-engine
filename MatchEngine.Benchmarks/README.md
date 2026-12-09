@@ -43,5 +43,6 @@ Generated files under `BenchmarkDotNet.Artifacts/` are ignored by Git. Selected 
 ## Recorded baseline
 
 - [2026-12-09 baseline](Baselines/2026-12-09/README.md)
+- [Linked list and ID index comparison](Baselines/linked-list-id-index/README.md)
 
-The next step is runtime metrics and controlled API load. Use those observations together with these core benchmarks to select optimizations.
+The next optimization is sorted price levels with FIFO orders inside each level. Compare against both recorded versions before adding runtime metrics and controlled API load.
