@@ -1,6 +1,8 @@
 ﻿using System.Threading.Channels;
 using MatchEngine.Persistence;
 using MatchEngine.Runtime.Queuing;
+using System.Diagnostics;
+using MatchEngine.Runtime.Diagnostics;
 
 namespace MatchEngine.Runtime;
 
@@ -74,6 +76,18 @@ public class OrderCommandQueue
         {
             await foreach (var request in _channel.Reader.ReadAllAsync())
             {
+                string requestType = request switch
+                {
+                    QueuedSubmitOrder => "submit",
+                    QueuedCancelOrder => "cancel",
+                    QueuedGetSnapshot => "snapshot",
+                    _ => "unknown"
+                };
+
+                string outcome = "error";
+
+                long startedAt = Stopwatch.GetTimestamp();
+
                 try
                 {
                     switch (request)
@@ -108,6 +122,7 @@ public class OrderCommandQueue
                             throw new InvalidOperationException(
                                 "Desteklenmeyen kuyruk isteği.");
                     }
+                    outcome = "success";
                 }
                 catch (Exception exception)
                 {
@@ -118,6 +133,16 @@ public class OrderCommandQueue
                         throw;
                     }
                 }
+                finally
+                {
+                    var duration = Stopwatch.GetElapsedTime(startedAt);
+
+                    EngineMetrics.RecordProcessing(
+                        requestType,
+                        outcome,
+                        duration);
+                }
+
             }
         }
         catch (Exception exception)
