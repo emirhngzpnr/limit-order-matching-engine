@@ -1,6 +1,8 @@
 ﻿using MatchEngine.Persistence.Mapping;
 using Microsoft.EntityFrameworkCore;
 using MatchEngine.Persistence.Serialization;
+using System.Diagnostics;
+using MatchEngine.Persistence.Diagnostics;
 
 namespace MatchEngine.Persistence
 {
@@ -31,7 +33,27 @@ namespace MatchEngine.Persistence
                         nameof(command));
             }
             _context.OrderCommands.Add(entity);
-            await _context.SaveChangesAsync();
+
+            string outcome = "error";
+            long startedAt = Stopwatch.GetTimestamp();
+
+            try
+            {
+                await _context.SaveChangesAsync();
+
+                outcome = "success";
+            }
+
+            finally
+            {
+                var duration = Stopwatch.GetElapsedTime(startedAt);
+
+                PersistenceMetrics.RecordOperation(
+                    operation: "append_command",
+                    outcome: outcome,
+                    duration: duration);
+            }
+
             _context.Entry(entity).State = EntityState.Detached;
         }
 
