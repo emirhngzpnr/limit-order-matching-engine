@@ -1,0 +1,83 @@
+{
+  "QueryTimeUnixSeconds": 1796899537,
+  "Notes": "Cumulative counters near the end of the first 10-VU phase, including the preceding 5-VU phase and a few seconds of the following 20-VU phase. This is a coarse correlation, not tracing.",
+  "ProcessingOverOneSecond": {
+    "Status": "success",
+    "Result": [
+      {
+        "metric": {
+          "request_type": "snapshot"
+        },
+        "value": [
+          1796899537,
+          "0"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "submit"
+        },
+        "value": [
+          1796899537,
+          "1"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "cancel"
+        },
+        "value": [
+          1796899537,
+          "0"
+        ]
+      }
+    ],
+    "Query": "sum by (request_type) (matchengine_request_processing_duration_seconds_count{job=\"matchengine-write-loadtest\"}) - sum by (request_type) (matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-write-loadtest\",le=\"1.0\"})"
+  },
+  "WaitingOverOneSecond": {
+    "Status": "success",
+    "Result": [
+      {
+        "metric": {
+          "request_type": "snapshot"
+        },
+        "value": [
+          1796899537,
+          "0"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "submit"
+        },
+        "value": [
+          1796899537,
+          "9"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "cancel"
+        },
+        "value": [
+          1796899537,
+          "0"
+        ]
+      }
+    ],
+    "Query": "sum by (request_type) (matchengine_request_wait_duration_seconds_count{job=\"matchengine-write-loadtest\"}) - sum by (request_type) (matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-write-loadtest\",le=\"1.0\"})"
+  },
+  "SqlAppendOverOneSecond": {
+    "Status": "success",
+    "Result": [
+      {
+        "metric": {},
+        "value": [
+          1796899537,
+          "0"
+        ]
+      }
+    ],
+    "Query": "sum(matchengine_persistence_operation_duration_seconds_count{job=\"matchengine-write-loadtest\"}) - sum(matchengine_persistence_operation_duration_seconds_bucket{job=\"matchengine-write-loadtest\",le=\"1.0\"})"
+  }
+}

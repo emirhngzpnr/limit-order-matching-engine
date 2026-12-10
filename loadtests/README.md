@@ -37,6 +37,16 @@ Keep the normal API on 5171. In a PowerShell 7 terminal with `MATCHENGINE_SQL_CO
 pwsh -File loadtests/Run-IsolatedWriteTest.ps1
 ```
 
+For one bounded concurrency comparison (5, then 10, then 20 users, 30 seconds each):
+
+```powershell
+pwsh -File loadtests/Run-IsolatedWriteTest.ps1 -Profile Compare
+```
+
+The default `Smoke` profile remains 5 users followed by the single-user matching probe. `Compare` runs the same submit/cancel workflow at each user count, then the matching probe. It preserves each phase as `orders-concurrent-vus5-summary.json`, `orders-concurrent-vus10-summary.json`, and `orders-concurrent-vus20-summary.json`; phase boundaries are recorded in `write-verification.json`.
+
+The comparison uses sequential phases in one fresh database and process: each phase begins/ends with an empty book, but later phases have a larger journal and a warmer process. It is not a randomized or warm-up-controlled experiment. Offered load remains closed-loop with a 0.2-second pause, so this does not determine maximum fixed-rate capacity. Even 20 callers do not fill a 1,000-entry queue; saturation/backpressure is a separate behavior to validate.
+
 Prerequisites: Docker Desktop, restored .NET projects, the `dotnet-ef` tool, and permission to create/drop databases on the configured SQL instance. Run `docker compose up -d` first if monitoring was not started after updating its configuration.
 
 The runner builds the Release API into a separate ignored output directory (avoiding DLL locks from the normal running API), replaces only the database name in the connection string with a generated `MatchEngine_Load_<GUID>` name, applies migrations, and starts its own API child process on 5181. It refuses to run if that port is already occupied. The normal API process and journal are not used. k6 receives only the dedicated URL and a non-secret run identifier; it receives no SQL credentials or Grafana password.

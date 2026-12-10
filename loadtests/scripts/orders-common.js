@@ -86,7 +86,7 @@ export function writeSummary(data, scenario, configuration) {
     result, summary: data,
   };
   return {
-    stdout: `${JSON.stringify({ scenario, ...result }, null, 2)}\n`,
+    stdout: `${JSON.stringify({ scenario, virtualUsers: configuration.virtualUsers, ...result }, null, 2)}\n`,
     [`/results/${scenario}-summary.json`]: JSON.stringify(report, null, 2),
   };
 }

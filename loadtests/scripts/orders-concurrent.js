@@ -4,10 +4,15 @@ import {
   requireEmptyBook, writeSummary,
 } from './orders-common.js';
 
+const virtualUsers = Number(__ENV.CONCURRENT_VUS || 5);
+if (![5, 10, 20].includes(virtualUsers)) {
+  throw new Error('CONCURRENT_VUS must be 5, 10 or 20 for this bounded experiment.');
+}
+
 export const options = {
   scenarios: {
     submit_cancel: {
-      executor: 'constant-vus', vus: 5, duration: '30s', gracefulStop: '10s',
+      executor: 'constant-vus', vus: virtualUsers, duration: '30s', gracefulStop: '10s',
     },
   },
   thresholds: {
@@ -31,7 +36,7 @@ export default function () {
 
 export function handleSummary(data) {
   return writeSummary(data, 'orders-concurrent', {
-    virtualUsers: 5, duration: '30s', thinkTimeSeconds: 0.2,
+    virtualUsers, duration: '30s', thinkTimeSeconds: 0.2,
     workflow: 'submit buy, cancel own buy',
   });
 }

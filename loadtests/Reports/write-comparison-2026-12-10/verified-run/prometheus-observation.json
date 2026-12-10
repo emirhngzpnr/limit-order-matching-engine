@@ -1,0 +1,257 @@
+{
+  "Phases": [
+    {
+      "VirtualUsers": 5,
+      "QueryTimeUnixSeconds": 1796899675,
+      "WindowSeconds": 20,
+      "SqlAppendP95": {
+        "Status": "success",
+        "Query": "histogram_quantile(0.95, sum by (le) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"matchengine-write-loadtest\",operation=\"append_command\"}[20s])))",
+        "Result": [
+          {
+            "metric": {},
+            "value": [
+              1796899675,
+              "0.0042644258815714335"
+            ]
+          }
+        ]
+      },
+      "ProcessingP95": {
+        "Status": "success",
+        "Query": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-write-loadtest\"}[20s])))",
+        "Result": [
+          {
+            "metric": {
+              "request_type": "snapshot"
+            },
+            "value": [
+              1796899675,
+              "NaN"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "submit"
+            },
+            "value": [
+              1796899675,
+              "0.00488109756097561"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "cancel"
+            },
+            "value": [
+              1796899675,
+              "0.004185841912372286"
+            ]
+          }
+        ]
+      },
+      "WaitingP95": {
+        "Status": "success",
+        "Query": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-write-loadtest\"}[20s])))",
+        "Result": [
+          {
+            "metric": {
+              "request_type": "snapshot"
+            },
+            "value": [
+              1796899675,
+              "NaN"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "submit"
+            },
+            "value": [
+              1796899675,
+              "0.012812499999999971"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "cancel"
+            },
+            "value": [
+              1796899675,
+              "0.009634433962264148"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "VirtualUsers": 10,
+      "QueryTimeUnixSeconds": 1796899707,
+      "WindowSeconds": 20,
+      "SqlAppendP95": {
+        "Status": "success",
+        "Query": "histogram_quantile(0.95, sum by (le) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"matchengine-write-loadtest\",operation=\"append_command\"}[20s])))",
+        "Result": [
+          {
+            "metric": {},
+            "value": [
+              1796899707,
+              "0.004298753117206981"
+            ]
+          }
+        ]
+      },
+      "ProcessingP95": {
+        "Status": "success",
+        "Query": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-write-loadtest\"}[20s])))",
+        "Result": [
+          {
+            "metric": {
+              "request_type": "snapshot"
+            },
+            "value": [
+              1796899707,
+              "NaN"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "submit"
+            },
+            "value": [
+              1796899707,
+              "0.004838218390804597"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "cancel"
+            },
+            "value": [
+              1796899707,
+              "0.004201136363636363"
+            ]
+          }
+        ]
+      },
+      "WaitingP95": {
+        "Status": "success",
+        "Query": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-write-loadtest\"}[20s])))",
+        "Result": [
+          {
+            "metric": {
+              "request_type": "snapshot"
+            },
+            "value": [
+              1796899707,
+              "NaN"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "submit"
+            },
+            "value": [
+              1796899707,
+              "0.00860051546391752"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "cancel"
+            },
+            "value": [
+              1796899707,
+              "0.008491666666666661"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "VirtualUsers": 20,
+      "QueryTimeUnixSeconds": 1796899739,
+      "WindowSeconds": 20,
+      "SqlAppendP95": {
+        "Status": "success",
+        "Query": "histogram_quantile(0.95, sum by (le) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"matchengine-write-loadtest\",operation=\"append_command\"}[20s])))",
+        "Result": [
+          {
+            "metric": {},
+            "value": [
+              1796899739,
+              "0.0037455252918287938"
+            ]
+          }
+        ]
+      },
+      "ProcessingP95": {
+        "Status": "success",
+        "Query": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-write-loadtest\"}[20s])))",
+        "Result": [
+          {
+            "metric": {
+              "request_type": "snapshot"
+            },
+            "value": [
+              1796899739,
+              "NaN"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "submit"
+            },
+            "value": [
+              1796899739,
+              "0.004901333333333333"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "cancel"
+            },
+            "value": [
+              1796899739,
+              "0.0034661157024793395"
+            ]
+          }
+        ]
+      },
+      "WaitingP95": {
+        "Status": "success",
+        "Query": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-write-loadtest\"}[20s])))",
+        "Result": [
+          {
+            "metric": {
+              "request_type": "snapshot"
+            },
+            "value": [
+              1796899739,
+              "NaN"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "submit"
+            },
+            "value": [
+              1796899739,
+              "0.024830188679245274"
+            ]
+          },
+          {
+            "metric": {
+              "request_type": "cancel"
+            },
+            "value": [
+              1796899739,
+              "0.023436974789915965"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "Notes": "Trailing 20-second server windows near each phase end; not exact per-request traces or the full 30-second client window."
+}

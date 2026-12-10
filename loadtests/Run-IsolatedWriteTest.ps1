@@ -1,5 +1,10 @@
 #Requires -Version 7.0
 
+param(
+    [ValidateSet('Smoke', 'Compare')]
+    [string] $Profile = 'Smoke'
+)
+
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $resultsDirectory = Join-Path $PSScriptRoot 'results'
@@ -98,22 +103,48 @@ try {
     '[{"targets":["host.docker.internal:5181"]}]' |
         Set-Content -LiteralPath $targetPath -Encoding utf8
 
+    $vuCounts = if ($Profile -eq 'Compare') { @(5, 10, 20) } else { @(5) }
+    $phasePlan = @($vuCounts | ForEach-Object {
+        @{ Script = 'orders-concurrent'; Key = "orders-concurrent-vus$_"; VirtualUsers = $_ }
+    }) + @(@{ Script = 'orders-matching'; Key = 'orders-matching'; VirtualUsers = 1 })
+
     $reports = @{}
-    foreach ($scenario in @('orders-concurrent', 'orders-matching')) {
-        Write-Output "Running $scenario against the isolated API."
+    foreach ($phase in $phasePlan) {
+        $scenario = $phase.Script
+        Write-Output "Running $($phase.Key) against the isolated API."
         & docker compose -f loadtests/compose.yaml run --rm `
             -e BASE_URL=http://host.docker.internal:5181 `
             -e "WRITE_TEST_RUN_ID=$runId" `
+            -e "CONCURRENT_VUS=$($phase.VirtualUsers)" `
             k6 run "/scripts/$scenario.js"
         if ($LASTEXITCODE -ne 0) { throw "The $scenario scenario failed." }
 
         $report = Get-Content -Raw -LiteralPath (Join-Path $resultsDirectory "$scenario-summary.json") |
             ConvertFrom-Json
         if ($report.runId -ne $runId) { throw 'The report does not belong to this run.' }
-        $reports[$scenario] = $report
+        if ($report.configuration.virtualUsers -ne $phase.VirtualUsers) {
+            throw 'The reported user count did not match the phase.'
+        }
+        $reports[$phase.Key] = $report
+        if ($phase.Key -ne $scenario) {
+            Copy-Item -LiteralPath (Join-Path $resultsDirectory "$scenario-summary.json") `
+                -Destination (Join-Path $resultsDirectory "$($phase.Key)-summary.json")
+        }
     }
 
-    $concurrentCycles = [long]$reports['orders-concurrent'].result.completedCycles
+    $phaseResults = @($phasePlan | ForEach-Object {
+        $phaseReport = $reports[$_.Key]
+        [pscustomobject][ordered]@{
+            Name = $_.Key
+            VirtualUsers = $_.VirtualUsers
+            CompletedAtUtc = $phaseReport.generatedAtUtc
+            CompletedCycles = $phaseReport.result.completedCycles
+            CommandRequests = $phaseReport.result.commandRequests
+            HttpFailureRate = $phaseReport.result.httpFailureRate
+        }
+    })
+    $concurrentCycles = [long](($phaseResults | Where-Object Name -Like 'orders-concurrent-*' |
+        Measure-Object -Property CompletedCycles -Sum).Sum)
     $matchingCycles = [long]$reports['orders-matching'].result.completedCycles
     if ($concurrentCycles -lt 1 -or $matchingCycles -ne 10) {
         throw 'The expected workflows did not complete.'
@@ -139,6 +170,8 @@ try {
         StartedAtUtc = $startedAtUtc
         CompletedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
         RepositoryRevision = (git rev-parse HEAD)
+        Profile = $Profile
+        Phases = $phaseResults
         ApiPort = 5181
         IsolatedDatabase = $true
         ConcurrentCycles = $concurrentCycles
@@ -208,4 +241,4 @@ if ($null -ne $failure -or $null -ne $cleanupFailure) {
 
 $verification | ConvertTo-Json -Depth 5 |
     Set-Content -LiteralPath (Join-Path $resultsDirectory 'write-verification.json') -Encoding utf8
-Write-Output 'Both scenarios passed; journal counts matched, the book was empty, and the isolated database was removed.'
+Write-Output 'All configured scenarios passed; journal counts matched, the book was empty, and the isolated database was removed.'
