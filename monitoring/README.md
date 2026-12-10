@@ -37,6 +37,8 @@ Panels show scrape availability, completed queue requests per second, processing
 
 See [API load tests](../loadtests/README.md) for a small repeatable snapshot workload to observe in this dashboard.
 
+The **API instance** selector defaults to `matchengine-api` (normal API on 5171). The isolated write-test runner registers a separate `matchengine-write-loadtest` job on 5181 through ignored file discovery, then clears it during cleanup. Select that job and the test time range to view write-test measurements; a completed test no longer has a live scrape target. The generated target file contains only the local API address, no credentials.
+
 Generate snapshot requests to populate runtime panels, then allow at least two 5-second scrapes. SQL panels require a command append; snapshot queries do not write the journal. Empty SQL panels are expected before append traffic. These dashboards do not create orders automatically.
 
 No traffic can leave percentile panels empty/NaN, and the error ratio undefined. Do not interpret those states as zero latency or proof of no errors. The error ratio includes queue processing errors such as validation/conflicts, not only fatal engine errors. Rejected HTTP requests and pending requests that never reached processing are outside these metrics. Scrape availability does not replace `/health/ready`. Percentiles are bucket estimates; low sample counts are uncertain, and percentiles of separate stages must not be subtracted.

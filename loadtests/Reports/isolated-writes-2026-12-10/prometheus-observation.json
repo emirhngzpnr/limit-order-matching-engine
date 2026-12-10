@@ -1,0 +1,86 @@
+{
+  "QueryTimeUnixSeconds": 1796899033,
+  "WindowSeconds": 60,
+  "Notes": "Mixed 5-VU submit/cancel and sequential 1-VU matching traffic; histogram quantiles are estimates and the window includes startup/idle time.",
+  "SqlAppendP95": {
+    "Status": "success",
+    "Result": [
+      {
+        "metric": {
+          "outcome": "success"
+        },
+        "value": [
+          1796899033,
+          "0.004231055575887486"
+        ]
+      }
+    ],
+    "Query": "histogram_quantile(0.95, sum by (le, outcome) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"matchengine-write-loadtest\",operation=\"append_command\"}[1m])))"
+  },
+  "ProcessingP95": {
+    "Status": "success",
+    "Result": [
+      {
+        "metric": {
+          "request_type": "snapshot"
+        },
+        "value": [
+          1796899033,
+          "0.002141999999999999"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "submit"
+        },
+        "value": [
+          1796899033,
+          "0.004876239718917192"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "cancel"
+        },
+        "value": [
+          1796899033,
+          "0.004105064327304735"
+        ]
+      }
+    ],
+    "Query": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-write-loadtest\"}[1m])))"
+  },
+  "WaitingP95": {
+    "Status": "success",
+    "Result": [
+      {
+        "metric": {
+          "request_type": "submit"
+        },
+        "value": [
+          1796899033,
+          "0.00966617360603847"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "cancel"
+        },
+        "value": [
+          1796899033,
+          "0.009548606103380021"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "snapshot"
+        },
+        "value": [
+          1796899033,
+          "0.0006427499999999999"
+        ]
+      }
+    ],
+    "Query": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-write-loadtest\"}[1m])))"
+  }
+}

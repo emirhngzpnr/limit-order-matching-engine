@@ -11,6 +11,8 @@
 
 # Generated load-test output (selected reports are preserved separately)
 /loadtests/results/
+/monitoring/prometheus/test-targets/*.json
+!/monitoring/prometheus/test-targets/empty.json
 
 # User-specific files
 *.rsuser

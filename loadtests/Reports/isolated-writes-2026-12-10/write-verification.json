@@ -1,0 +1,17 @@
+{
+  "RunId": "d04d5e4ef7fe48699bb468b4c7dc5c7c",
+  "StartedAtUtc": "2026-12-10T10:36:28.0501400+00:00",
+  "CompletedAtUtc": "2026-12-10T10:37:13.9134997+00:00",
+  "RepositoryRevision": "c8fc9af485e2f1a793e865985a20ea62967b08cb",
+  "ApiPort": 5181,
+  "IsolatedDatabase": true,
+  "ConcurrentCycles": 694,
+  "MatchingCycles": 10,
+  "ExpectedSubmitCommands": 714,
+  "ActualSubmitCommands": 714,
+  "ExpectedCancelCommands": 704,
+  "ActualCancelCommands": 704,
+  "PersistedSubmitResults": 714,
+  "FinalBookEmpty": true,
+  "DatabaseRemoved": true
+}

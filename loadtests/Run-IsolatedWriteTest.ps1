@@ -1,0 +1,211 @@
+#Requires -Version 7.0
+
+$ErrorActionPreference = 'Stop'
+$repositoryRoot = Split-Path -Parent $PSScriptRoot
+$resultsDirectory = Join-Path $PSScriptRoot 'results'
+$apiBuildDirectory = Join-Path $resultsDirectory 'write-api-build'
+$targetPath = Join-Path $repositoryRoot 'monitoring/prometheus/test-targets/write-loadtest.json'
+$originalConnection = $env:MATCHENGINE_SQL_CONNECTION
+
+if ([string]::IsNullOrWhiteSpace($originalConnection)) {
+    throw 'Set MATCHENGINE_SQL_CONNECTION in this terminal. Its value will not be printed.'
+}
+if (Get-NetTCPConnection -LocalPort 5181 -State Listen -ErrorAction SilentlyContinue) {
+    throw 'Port 5181 is in use. This runner will not use or stop an existing API.'
+}
+
+$runId = [Guid]::NewGuid().ToString('N')
+$databaseName = 'MatchEngine_Load_' + $runId
+$builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($originalConnection)
+$builder['Initial Catalog'] = $databaseName
+$isolatedConnection = $builder.ToString()
+$apiProcess = $null
+$outputTask = $null
+$errorTask = $null
+$databaseAttempted = $false
+$failure = $null
+$cleanupFailure = $null
+$verification = $null
+$startedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
+
+function Read-SqlCount([string] $query) {
+    $connection = [System.Data.SqlClient.SqlConnection]::new($isolatedConnection)
+    try {
+        $connection.Open()
+        $command = $connection.CreateCommand()
+        try {
+            $command.CommandText = $query
+            return [long]$command.ExecuteScalar()
+        }
+        finally { $command.Dispose() }
+    }
+    finally { $connection.Dispose() }
+}
+
+Push-Location $repositoryRoot
+try {
+    New-Item -ItemType Directory -Force -Path $resultsDirectory | Out-Null
+    $env:MATCHENGINE_SQL_CONNECTION = $isolatedConnection
+
+    Write-Output 'Building the API and preparing a new isolated database.'
+    & dotnet build MatchEngine.Persistence -c Release --no-restore `
+        *> (Join-Path $resultsDirectory 'write-persistence-build.log')
+    if ($LASTEXITCODE -ne 0) { throw 'Persistence build failed.' }
+
+    # Separate output avoids overwriting DLLs locked by the normal running API.
+    & dotnet build MatchEngine.Api -c Release --no-restore "-p:OutDir=$apiBuildDirectory/" `
+        *> (Join-Path $resultsDirectory 'write-build.log')
+    if ($LASTEXITCODE -ne 0) { throw 'API build failed.' }
+
+    $databaseAttempted = $true
+    & dotnet ef database update --configuration Release --no-build `
+        --project MatchEngine.Persistence --startup-project MatchEngine.Persistence `
+        *> (Join-Path $resultsDirectory 'write-migrations.log')
+    if ($LASTEXITCODE -ne 0) { throw 'Isolated database migration failed.' }
+
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = (Get-Command dotnet).Source
+    $startInfo.ArgumentList.Add((Join-Path $apiBuildDirectory 'MatchEngine.Api.dll'))
+    $startInfo.WorkingDirectory = Join-Path $repositoryRoot 'MatchEngine.Api'
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $startInfo.Environment['MATCHENGINE_SQL_CONNECTION'] = $isolatedConnection
+    $startInfo.Environment['ASPNETCORE_URLS'] = 'http://localhost:5181'
+    $startInfo.Environment['ASPNETCORE_ENVIRONMENT'] = 'LoadTesting'
+    $startInfo.Environment['Logging__LogLevel__Default'] = 'Warning'
+    $startInfo.Environment['Logging__LogLevel__Microsoft'] = 'Warning'
+
+    $apiProcess = [System.Diagnostics.Process]::new()
+    $apiProcess.StartInfo = $startInfo
+    if (-not $apiProcess.Start()) { throw 'Could not start the isolated API.' }
+    $outputTask = $apiProcess.StandardOutput.ReadToEndAsync()
+    $errorTask = $apiProcess.StandardError.ReadToEndAsync()
+
+    $ready = $false
+    $startupWatch = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($startupWatch.Elapsed.TotalSeconds -lt 30) {
+        if ($apiProcess.HasExited) { throw 'The isolated API exited during startup.' }
+        try {
+            $response = Invoke-WebRequest 'http://localhost:5181/health/ready' -TimeoutSec 1
+            if ($response.StatusCode -eq 200) { $ready = $true; break }
+        }
+        catch { Start-Sleep -Milliseconds 250 }
+    }
+    if (-not $ready) { throw 'The isolated API did not become ready.' }
+
+    '[{"targets":["host.docker.internal:5181"]}]' |
+        Set-Content -LiteralPath $targetPath -Encoding utf8
+
+    $reports = @{}
+    foreach ($scenario in @('orders-concurrent', 'orders-matching')) {
+        Write-Output "Running $scenario against the isolated API."
+        & docker compose -f loadtests/compose.yaml run --rm `
+            -e BASE_URL=http://host.docker.internal:5181 `
+            -e "WRITE_TEST_RUN_ID=$runId" `
+            k6 run "/scripts/$scenario.js"
+        if ($LASTEXITCODE -ne 0) { throw "The $scenario scenario failed." }
+
+        $report = Get-Content -Raw -LiteralPath (Join-Path $resultsDirectory "$scenario-summary.json") |
+            ConvertFrom-Json
+        if ($report.runId -ne $runId) { throw 'The report does not belong to this run.' }
+        $reports[$scenario] = $report
+    }
+
+    $concurrentCycles = [long]$reports['orders-concurrent'].result.completedCycles
+    $matchingCycles = [long]$reports['orders-matching'].result.completedCycles
+    if ($concurrentCycles -lt 1 -or $matchingCycles -ne 10) {
+        throw 'The expected workflows did not complete.'
+    }
+
+    $book = Invoke-RestMethod 'http://localhost:5181/order-book?limit=10' -TimeoutSec 10
+    if (@($book.buyOrders).Count -ne 0 -or @($book.sellOrders).Count -ne 0) {
+        throw 'The isolated book is not empty after the workflows.'
+    }
+
+    $expectedSubmits = $concurrentCycles + 2 * $matchingCycles
+    $expectedCancels = $concurrentCycles + $matchingCycles
+    $submitted = Read-SqlCount 'SELECT COUNT_BIG(*) FROM OrderCommands WHERE CommandType = 1'
+    $cancelled = Read-SqlCount 'SELECT COUNT_BIG(*) FROM OrderCommands WHERE CommandType = 2'
+    $savedResults = Read-SqlCount 'SELECT COUNT_BIG(*) FROM OrderCommands WHERE CommandType = 1 AND ResultJson IS NOT NULL AND IdempotencyKey IS NOT NULL'
+    if ($submitted -ne $expectedSubmits -or $cancelled -ne $expectedCancels -or
+        $savedResults -ne $expectedSubmits) {
+        throw 'Journal or persisted-result counts did not match completed workflows.'
+    }
+
+    $verification = [ordered]@{
+        RunId = $runId
+        StartedAtUtc = $startedAtUtc
+        CompletedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
+        RepositoryRevision = (git rev-parse HEAD)
+        ApiPort = 5181
+        IsolatedDatabase = $true
+        ConcurrentCycles = $concurrentCycles
+        MatchingCycles = $matchingCycles
+        ExpectedSubmitCommands = $expectedSubmits
+        ActualSubmitCommands = $submitted
+        ExpectedCancelCommands = $expectedCancels
+        ActualCancelCommands = $cancelled
+        PersistedSubmitResults = $savedResults
+        FinalBookEmpty = $true
+        DatabaseRemoved = $false
+    }
+}
+catch {
+    $failure = $_.Exception
+    $_ | Out-String | Set-Content -LiteralPath (Join-Path $resultsDirectory 'write-failure.log')
+}
+finally {
+    try {
+        if ($null -ne $apiProcess) {
+            if (-not $apiProcess.HasExited) {
+                # Only this runner's child process is stopped, after requests finish.
+                # This is not a graceful-shutdown test.
+                $apiProcess.Kill($true)
+                $apiProcess.WaitForExit()
+            }
+            if ($null -ne $outputTask) {
+                $outputTask.GetAwaiter().GetResult() |
+                    Set-Content -LiteralPath (Join-Path $resultsDirectory 'write-api.log')
+            }
+            if ($null -ne $errorTask) {
+                $errorTask.GetAwaiter().GetResult() |
+                    Set-Content -LiteralPath (Join-Path $resultsDirectory 'write-api-error.log')
+            }
+            $apiProcess.Dispose()
+        }
+
+        '[]' | Set-Content -LiteralPath $targetPath -Encoding utf8
+
+        if ($databaseAttempted) {
+            $dropBuilder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($env:MATCHENGINE_SQL_CONNECTION)
+            if ($databaseName -notmatch '^MatchEngine_Load_[a-f0-9]{32}$' -or
+                $dropBuilder['Initial Catalog'] -cne $databaseName) {
+                throw 'Refusing database cleanup: the isolated database identity did not match.'
+            }
+            [System.Data.SqlClient.SqlConnection]::ClearAllPools()
+            & dotnet ef database drop --force --configuration Release --no-build `
+                --project MatchEngine.Persistence --startup-project MatchEngine.Persistence `
+                *> (Join-Path $resultsDirectory 'write-cleanup.log')
+            if ($LASTEXITCODE -ne 0) { throw 'Isolated database cleanup failed.' }
+            if ($null -ne $verification) { $verification.DatabaseRemoved = $true }
+        }
+    }
+    catch {
+        $cleanupFailure = $_.Exception
+        $_ | Out-String | Set-Content -LiteralPath (Join-Path $resultsDirectory 'write-cleanup-failure.log')
+    }
+    finally {
+        $env:MATCHENGINE_SQL_CONNECTION = $originalConnection
+        Pop-Location
+    }
+}
+
+if ($null -ne $failure -or $null -ne $cleanupFailure) {
+    throw 'The isolated run or its cleanup failed. Review the Git-ignored logs under loadtests/results.'
+}
+
+$verification | ConvertTo-Json -Depth 5 |
+    Set-Content -LiteralPath (Join-Path $resultsDirectory 'write-verification.json') -Encoding utf8
+Write-Output 'Both scenarios passed; journal counts matched, the book was empty, and the isolated database was removed.'

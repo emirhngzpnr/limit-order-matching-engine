@@ -12,6 +12,7 @@ services:
       - --storage.tsdb.retention.size=512MB
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/test-targets:/etc/prometheus/test-targets:ro
       - prometheus-data:/prometheus
 
   grafana:

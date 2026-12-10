@@ -29,6 +29,31 @@ The API, load generator and monitoring share one development machine. CPU schedu
 
 The initial book is not seeded or reset by this script. Record book size and test environment with any report; comparisons with a different book state are not equivalent. The test has no dedicated warm-up phase. Keep core BenchmarkDotNet results separate from API load-test results.
 
-Next scenario: order submission/cancellation against an explicitly isolated database and engine instance.
+## Isolated write scenarios (Windows / PowerShell 7)
+
+Keep the normal API on 5171. In a PowerShell 7 terminal with `MATCHENGINE_SQL_CONNECTION` configured, run:
+
+```powershell
+pwsh -File loadtests/Run-IsolatedWriteTest.ps1
+```
+
+Prerequisites: Docker Desktop, restored .NET projects, the `dotnet-ef` tool, and permission to create/drop databases on the configured SQL instance. Run `docker compose up -d` first if monitoring was not started after updating its configuration.
+
+The runner builds the Release API into a separate ignored output directory (avoiding DLL locks from the normal running API), replaces only the database name in the connection string with a generated `MatchEngine_Load_<GUID>` name, applies migrations, and starts its own API child process on 5181. It refuses to run if that port is already occupied. The normal API process and journal are not used. k6 receives only the dedicated URL and a non-secret run identifier; it receives no SQL credentials or Grafana password.
+
+Two scenarios run sequentially:
+
+1. `orders-concurrent`: 5 VUs for 30 seconds. Each submits a buy and cancels its own order. All commands are buys, preventing cross-user matching in the shared book. This exercises concurrent HTTP callers, the serial queue, idempotency lookup/result persistence, command append and cancellation.
+2. `orders-matching`: 1 VU, 10 iterations. Each submits a sell for 5, a buy for 2, verifies the trade IDs/price/quantity and remaining 3, then cancels the remainder. This is a small matching correctness/latency probe, not a concurrent matching capacity test. Merely assigning different prices to VUs would not isolate them from crossing each other's orders.
+
+Every POST uses a new idempotency key. Retry and conflict workloads are separate future scenarios. Both scripts require an empty book before and after the scenario. HTTP/check failures fail the run. No arbitrary latency SLO is asserted.
+
+Afterward, the runner verifies that SQL submit/cancel counts equal completed workflows, every submit has a saved result and idempotency key, and the book is empty. It stops only its own API child, removes only the generated database (with an exact-name guard), restores the caller's environment variable, and unregisters the temporary Prometheus target. It force-stops the child after requests finish; this does not validate graceful shutdown or crash recovery.
+
+In Grafana select **API instance = matchengine-write-loadtest**. Prometheus discovers the temporary target through the ignored file under `monitoring/prometheus/test-targets/`. Once cleanup removes the target, scrape status becomes unavailable; choose the test time range to view its stored history. Job labels keep normal and test API series separate.
+
+Reports are written to `loadtests/results/orders-concurrent-summary.json`, `orders-matching-summary.json` and `write-verification.json`. Build/migration/API/cleanup logs also stay in this ignored directory: they can contain machine/server details and must be reviewed before sharing. No connection string or database credentials are written into the public configuration or reviewed result reports. If setup fails, inspect the ignored logs; do not paste them publicly without reviewing them.
+
+This is a controlled development-machine smoke run, not a fixed-rate capacity test. The generator, SQL Server, two APIs and monitoring can contend for host resources. Each invocation starts a fresh database; initial/cold behavior and lack of a dedicated warm-up affect the measurements.
 
 References: [running k6 in Docker](https://grafana.com/docs/k6/latest/get-started/running-k6/), [summary options](https://grafana.com/docs/k6/latest/using-k6/k6-options/reference/).

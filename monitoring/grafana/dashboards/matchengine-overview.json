@@ -65,7 +65,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"matchengine-api\"}",
+          "expr": "up{job=\"$job\"}",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -130,7 +130,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(matchengine_requests_processed_total{job=\"matchengine-api\"}[1m]))",
+          "expr": "sum(rate(matchengine_requests_processed_total{job=\"$job\"}[1m]))",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -195,7 +195,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(rate(matchengine_requests_processed_total{job=\"matchengine-api\",outcome=\"error\"}[5m])) or (0 * sum(rate(matchengine_requests_processed_total{job=\"matchengine-api\"}[5m])))) / sum(rate(matchengine_requests_processed_total{job=\"matchengine-api\"}[5m]))",
+          "expr": "(sum(rate(matchengine_requests_processed_total{job=\"$job\",outcome=\"error\"}[5m])) or (0 * sum(rate(matchengine_requests_processed_total{job=\"$job\"}[5m])))) / sum(rate(matchengine_requests_processed_total{job=\"$job\"}[5m]))",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -260,7 +260,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(matchengine_requests_processed_total{job=\"matchengine-api\"}[5m]))",
+          "expr": "sum(increase(matchengine_requests_processed_total{job=\"$job\"}[5m]))",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -320,7 +320,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (request_type) (rate(matchengine_requests_processed_total{job=\"matchengine-api\"}[1m]))",
+          "expr": "sum by (request_type) (rate(matchengine_requests_processed_total{job=\"$job\"}[1m]))",
           "legendFormat": "{{request_type}}",
           "datasource": {
             "type": "prometheus",
@@ -380,7 +380,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (outcome) (rate(matchengine_requests_processed_total{job=\"matchengine-api\"}[1m]))",
+          "expr": "sum by (outcome) (rate(matchengine_requests_processed_total{job=\"$job\"}[1m]))",
           "legendFormat": "{{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -440,7 +440,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.5, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-api\"}[1m])))",
+          "expr": "histogram_quantile(0.5, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"$job\"}[1m])))",
           "legendFormat": "{{request_type}} p50",
           "datasource": {
             "type": "prometheus",
@@ -452,7 +452,7 @@
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-api\"}[1m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"$job\"}[1m])))",
           "legendFormat": "{{request_type}} p95",
           "datasource": {
             "type": "prometheus",
@@ -464,7 +464,7 @@
         },
         {
           "refId": "C",
-          "expr": "histogram_quantile(0.99, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-api\"}[1m])))",
+          "expr": "histogram_quantile(0.99, sum by (le, request_type) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"$job\"}[1m])))",
           "legendFormat": "{{request_type}} p99",
           "datasource": {
             "type": "prometheus",
@@ -524,7 +524,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.5, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-api\"}[1m])))",
+          "expr": "histogram_quantile(0.5, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"$job\"}[1m])))",
           "legendFormat": "{{request_type}} p50",
           "datasource": {
             "type": "prometheus",
@@ -536,7 +536,7 @@
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-api\"}[1m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"$job\"}[1m])))",
           "legendFormat": "{{request_type}} p95",
           "datasource": {
             "type": "prometheus",
@@ -548,7 +548,7 @@
         },
         {
           "refId": "C",
-          "expr": "histogram_quantile(0.99, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-api\"}[1m])))",
+          "expr": "histogram_quantile(0.99, sum by (le, request_type) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"$job\"}[1m])))",
           "legendFormat": "{{request_type}} p99",
           "datasource": {
             "type": "prometheus",
@@ -608,7 +608,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.5, sum by (le, operation, outcome) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"matchengine-api\"}[1m])))",
+          "expr": "histogram_quantile(0.5, sum by (le, operation, outcome) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"$job\"}[1m])))",
           "legendFormat": "{{operation}} {{outcome}} p50",
           "datasource": {
             "type": "prometheus",
@@ -620,7 +620,7 @@
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (le, operation, outcome) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"matchengine-api\"}[1m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, operation, outcome) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"$job\"}[1m])))",
           "legendFormat": "{{operation}} {{outcome}} p95",
           "datasource": {
             "type": "prometheus",
@@ -632,7 +632,7 @@
         },
         {
           "refId": "C",
-          "expr": "histogram_quantile(0.99, sum by (le, operation, outcome) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"matchengine-api\"}[1m])))",
+          "expr": "histogram_quantile(0.99, sum by (le, operation, outcome) (rate(matchengine_persistence_operation_duration_seconds_bucket{job=\"$job\"}[1m])))",
           "legendFormat": "{{operation}} {{outcome}} p99",
           "datasource": {
             "type": "prometheus",
@@ -676,7 +676,33 @@
     ]
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "job",
+        "label": "API instance",
+        "type": "custom",
+        "query": "matchengine-api,matchengine-write-loadtest",
+        "current": {
+          "text": "matchengine-api",
+          "value": "matchengine-api"
+        },
+        "options": [
+          {
+            "text": "matchengine-api",
+            "value": "matchengine-api",
+            "selected": true
+          },
+          {
+            "text": "matchengine-write-loadtest",
+            "value": "matchengine-write-loadtest",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      }
+    ]
   },
   "annotations": {
     "list": []
