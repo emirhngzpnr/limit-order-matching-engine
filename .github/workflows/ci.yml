@@ -1,0 +1,98 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Release build and SQL tests
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      # Disposable runner-local instance; Windows authentication, no password.
+      MATCHENGINE_SQL_CONNECTION: 'Server=(localdb)\MatchEngineCi;Database=MatchEngineCi;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Select .NET 10 for this CI checkout
+        # setup-dotnet installs the SDK; a newer preinstalled SDK may otherwise win.
+        run: |
+          @{
+            sdk = @{
+              version = '10.0.100'
+              rollForward = 'latestFeature'
+              allowPrerelease = $false
+            }
+          } | ConvertTo-Json | Set-Content global.json
+          dotnet --version
+          if ($LASTEXITCODE -ne 0) { throw '.NET 10 SDK selection failed.' }
+
+      - name: Restore solution
+        run: dotnet restore MatchEngine.slnx
+
+      - name: Build solution
+        run: dotnet build MatchEngine.slnx --configuration Release --no-restore
+
+      - name: Install matching EF tooling
+        run: dotnet tool install dotnet-ef --version 10.0.15 --tool-path "$env:RUNNER_TEMP/ef-tools"
+
+      - name: Start disposable SQL LocalDB
+        run: sqllocaldb create MatchEngineCi -s
+
+      - name: Apply migrations to test database
+        run: >-
+          & "$env:RUNNER_TEMP/ef-tools/dotnet-ef.exe" database update
+          --project MatchEngine.Persistence
+          --startup-project MatchEngine.Persistence
+          --configuration Release --no-build
+
+      - name: Run all tests
+        run: >-
+          dotnet test MatchEngine.Tests --configuration Release --no-build --no-restore
+          --logger "trx;LogFileName=tests.trx"
+          --results-directory test-results
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: test-results-${{ github.run_attempt }}
+          path: test-results/*.trx
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Remove disposable SQL instance
+        if: always()
+        run: |
+          $instances = @(sqllocaldb info)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list LocalDB instances.' }
+          if ($instances -contains 'MatchEngineCi') {
+            sqllocaldb stop MatchEngineCi -k
+            if ($LASTEXITCODE -ne 0) { throw 'Could not stop CI LocalDB.' }
+            sqllocaldb delete MatchEngineCi
+            if ($LASTEXITCODE -ne 0) { throw 'Could not delete CI LocalDB.' }
+          }

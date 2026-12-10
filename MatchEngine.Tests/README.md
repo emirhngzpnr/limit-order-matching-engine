@@ -1,0 +1,58 @@
+# Test execution and shutdown/recovery coverage
+
+## Continuous integration
+
+[Build and test](../.github/workflows/ci.yml) runs on pushes to `main`, pull requests and manual dispatch. It restores and builds the entire solution in Release, then runs the full test project, including SQL and API integration tests. Benchmarks and k6 load tests are not executed by CI; shared runner timings are unsuitable for comparing the local performance baselines.
+
+The workflow uses the Windows 2025 hosted runner's SQL Server LocalDB runtime. It creates a disposable `MatchEngineCi` instance with Windows authentication, applies the existing migrations to a clean base database, and removes the instance during cleanup. Some original persistence tests expect the base database schema to exist; other integration tests create and remove their own uniquely named databases on the same instance. No developer SQL address, password, Grafana secret or GitHub repository secret is needed.
+
+The runner installs the .NET 10 SDK and EF CLI 10.0.15, matching the current EF package version. A CI-only `global.json` selects the latest installed stable .NET 10 feature band so a newer preinstalled SDK does not take precedence; it does not change your local SDK selection. Keep the CLI version aligned when upgrading EF. Action references are pinned to reviewed commit SHAs; SDK servicing updates and hosted runner image updates still apply. This is a functional build/test check, not a fully frozen environment.
+
+Test results are retained as a `test-results-<attempt>` TRX artifact for seven days, including when tests fail. A build/setup failure may produce no TRX file; inspect the failed step in that case. The job has read-only repository permissions, does not deploy, and does not push changes. A newer run for the same ref cancels an older run. The 20-minute job timeout bounds runner use, not engine shutdown latency.
+
+After pushing the workflow, open the repository's **Actions → Build and test** page. All steps must be green; running these commands locally does not prove GitHub executed the workflow. Requiring this check before merging is a separate repository ruleset/branch-protection setting and is not enabled by adding the YAML file.
+
+Preparation was checked locally with a Release build of the full solution and all 134 tests against a newly created, migrated LocalDB instance, which was deleted afterward. That local check used the installed SDK 11 targeting net10.0 and EF CLI 10.0.0; the workflow's SDK 10 and CLI 10.0.15 combination still needs its first GitHub run. YAML and embedded PowerShell syntax were also checked locally. Existing NU1900 vulnerability-feed connectivity warnings were not suppressed.
+
+Sources: [Windows runner image](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md), [setup-dotnet](https://github.com/actions/setup-dotnet), [LocalDB](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/sql-server-express-localdb).
+
+## Local execution
+
+Run from the repository root, with `MATCHENGINE_SQL_CONNECTION` set in the same terminal. SQL integration tests create and remove uniquely named databases; the configured account must have the corresponding permissions. Keep real connection strings outside tracked files and avoid publishing raw test logs.
+
+```powershell
+dotnet test MatchEngine.Tests -c Release
+```
+
+If the normal API is running and locking shared output DLLs, use a separate ignored output directory:
+
+```powershell
+$testOutput = Join-Path (Get-Location) 'loadtests/results/shutdown-tests'
+dotnet test MatchEngine.Tests -c Release "-p:OutDir=$testOutput/"
+```
+
+To run only the shutdown/restart scenario, append:
+
+```powershell
+--filter "FullyQualifiedName~EngineShutdownRecoveryTests"
+```
+
+## Controlled shutdown while persistence is in flight
+
+`Host_DrainsAcceptedRequestsAndRestoresStateAndResultsAfterRestart` exercises the actual HostedService, channel, processor, SQL command store, migrations and recovery. It creates a fresh database and two separate generic Host instances. It does not start HTTP listeners or touch the normal API database.
+
+1. Start the first Host with an empty journal. Submit a sale of 5 at 100 with an idempotency key.
+2. A test-only EF `DbCommandInterceptor` pauses immediately before the first journal INSERT. `TaskCompletionSource` signals that the write has reached this point; there are no sleeps or assumptions about machine speed.
+3. Submit a buy of 2 at 100 and a snapshot query. These enter the channel while the consumer waits on the first write.
+4. Start Host shutdown. Readiness must become false immediately. The engine and shutdown tasks must remain incomplete, and new submit/cancel/snapshot requests must be rejected, including through a previously obtained engine reference.
+5. Release the INSERT. The accepted sale, buy and snapshot must finish before shutdown completes. The result must contain one trade of 2, and the snapshot must contain the original sale with 3 remaining.
+6. Start a new Host and DbContext against the same test journal. Recovery must restore that sale's ID, price, original quantity and remaining quantity. Resubmitting the same buy/key must return its saved trade without reducing the remaining quantity again.
+7. After both Hosts stop, independently verify exactly the two original journal records and their saved results. Snapshots, recovery and the retry must not add journal commands. Delete the generated database in `finally`.
+
+The gate is always released in cleanup, including after a failed assertion. Time limits fail a stuck test; they are not latency targets or proof of a bounded shutdown time.
+
+## Scope of this evidence
+
+This validates cooperative engine draining and a clean in-process restart with real SQL persistence. It does not test SIGKILL/power loss, an OS process restart, HTTP response delivery during web-server shutdown, or cancellation after the Host shutdown deadline. A request is accepted here when its channel write completes; a caller waiting for capacity is covered separately by `Queue_WaitsWhenFullAndRejectsBlockedWriteOnCompletion`.
+
+`EngineHostedService.StopAsync` currently waits for the engine to drain without enforcing its cancellation token as a hard deadline. A permanently blocked database operation can therefore delay shutdown until that operation fails or times out. Do not describe this test as a hard real-time or unconditional lossless-shutdown guarantee.
