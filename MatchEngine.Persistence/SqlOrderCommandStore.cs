@@ -101,18 +101,28 @@ namespace MatchEngine.Persistence
                     nameof(idempotencyKey));
             }
 
-            var entity = await _context.OrderCommands
-                .AsNoTracking()
-                .SingleOrDefaultAsync(command =>
-                    command.IdempotencyKey == idempotencyKey &&
-                    command.CommandType == OrderCommandType.Submit);
-
-            if (entity is null)
+            string outcome = "error";
+            long startedAt = Stopwatch.GetTimestamp();
+            try
             {
-                return null;
-            }
+                var entity = await _context.OrderCommands
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(command =>
+                        command.IdempotencyKey == idempotencyKey &&
+                        command.CommandType == OrderCommandType.Submit);
 
-            return (SubmitOrderCommand)OrderCommandMapper.ToCommand(entity);
+                var result = entity is null
+                    ? null
+                    : (SubmitOrderCommand)OrderCommandMapper.ToCommand(entity);
+
+                outcome = "success";
+                return result;
+            }
+            finally
+            {
+                PersistenceMetrics.RecordOperation(
+                    "find_submit", outcome, Stopwatch.GetElapsedTime(startedAt));
+            }
         }
 
         public async Task SaveSubmitResultAsync(
@@ -135,22 +145,34 @@ namespace MatchEngine.Persistence
                     nameof(result));
             }
 
-            var json = SubmitOrderResultSerializer.Serialize(result);
-
-            var affectedRows = await _context.OrderCommands
-                .Where(command =>
-                    command.IdempotencyKey == idempotencyKey &&
-                    command.CommandType == OrderCommandType.Submit &&
-                    command.OrderId == result.OrderId &&
-                    command.ResultJson == null)
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(command => command.ResultJson, json));
-
-            if (affectedRows != 1)
+            string outcome = "error";
+            long startedAt = Stopwatch.GetTimestamp();
+            try
             {
-                throw new InvalidOperationException(
-                    "Sonuç kaydedilemedi. Komut bulunamadı, emir kimliği " +
-                    "eşleşmedi veya sonuç daha önce kaydedildi.");
+                var json = SubmitOrderResultSerializer.Serialize(result);
+
+                var affectedRows = await _context.OrderCommands
+                    .Where(command =>
+                        command.IdempotencyKey == idempotencyKey &&
+                        command.CommandType == OrderCommandType.Submit &&
+                        command.OrderId == result.OrderId &&
+                        command.ResultJson == null)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(command => command.ResultJson, json));
+
+                if (affectedRows != 1)
+                {
+                    throw new InvalidOperationException(
+                        "Sonuç kaydedilemedi. Komut bulunamadı, emir kimliği " +
+                        "eşleşmedi veya sonuç daha önce kaydedildi.");
+                }
+
+                outcome = "success";
+            }
+            finally
+            {
+                PersistenceMetrics.RecordOperation(
+                    "save_submit_result", outcome, Stopwatch.GetElapsedTime(startedAt));
             }
         }
 
@@ -165,27 +187,38 @@ namespace MatchEngine.Persistence
                     nameof(idempotencyKey));
             }
 
-            var entity = await _context.OrderCommands
-                .AsNoTracking()
-                .SingleOrDefaultAsync(command =>
-                    command.IdempotencyKey == idempotencyKey &&
-                    command.CommandType == OrderCommandType.Submit);
-
-            if (entity is null || entity.ResultJson is null)
+            string outcome = "error";
+            long startedAt = Stopwatch.GetTimestamp();
+            try
             {
-                return null;
+                var entity = await _context.OrderCommands
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(command =>
+                        command.IdempotencyKey == idempotencyKey &&
+                        command.CommandType == OrderCommandType.Submit);
+
+                if (entity is null || entity.ResultJson is null)
+                {
+                    outcome = "success";
+                    return null;
+                }
+
+                var result = SubmitOrderResultSerializer.Deserialize(entity.ResultJson);
+
+                if (result.OrderId != entity.OrderId)
+                {
+                    throw new InvalidOperationException(
+                        "Kaydedilmiş sonuç ile komutun emir kimliği uyuşmuyor.");
+                }
+
+                outcome = "success";
+                return result;
             }
-
-            var result = SubmitOrderResultSerializer.Deserialize(
-                entity.ResultJson);
-
-            if (result.OrderId != entity.OrderId)
+            finally
             {
-                throw new InvalidOperationException(
-                    "Kaydedilmiş sonuç ile komutun emir kimliği uyuşmuyor.");
+                PersistenceMetrics.RecordOperation(
+                    "find_submit_result", outcome, Stopwatch.GetElapsedTime(startedAt));
             }
-
-            return result;
         }
     }
 }

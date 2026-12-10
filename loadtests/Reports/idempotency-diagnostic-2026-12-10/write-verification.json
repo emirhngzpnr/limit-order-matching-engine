@@ -1,0 +1,52 @@
+{
+  "RunId": "7f8006259667414591c2287e98d26104",
+  "StartedAtUtc": "2026-12-10T11:03:26.6161400+00:00",
+  "CompletedAtUtc": "2026-12-10T11:05:18.0336074+00:00",
+  "RepositoryRevision": "73658838e3778a915f56795a3e240ebc52fdc315",
+  "Profile": "Compare",
+  "Phases": [
+    {
+      "Name": "orders-concurrent-vus5",
+      "VirtualUsers": 5,
+      "CompletedAtUtc": "2026-12-10T11:04:05.694Z",
+      "CompletedCycles": 690,
+      "CommandRequests": 1380,
+      "HttpFailureRate": 0
+    },
+    {
+      "Name": "orders-concurrent-vus10",
+      "VirtualUsers": 10,
+      "CompletedAtUtc": "2026-12-10T11:04:37.634Z",
+      "CompletedCycles": 1306,
+      "CommandRequests": 2612,
+      "HttpFailureRate": 0
+    },
+    {
+      "Name": "orders-concurrent-vus20",
+      "VirtualUsers": 20,
+      "CompletedAtUtc": "2026-12-10T11:05:09.211Z",
+      "CompletedCycles": 2799,
+      "CommandRequests": 5598,
+      "HttpFailureRate": 0
+    },
+    {
+      "Name": "orders-matching",
+      "VirtualUsers": 1,
+      "CompletedAtUtc": "2026-12-10T11:05:12.666Z",
+      "CompletedCycles": 10,
+      "CommandRequests": 30,
+      "HttpFailureRate": 0
+    }
+  ],
+  "ApiPort": 5181,
+  "IsolatedDatabase": true,
+  "ConcurrentCycles": 4795,
+  "MatchingCycles": 10,
+  "ExpectedSubmitCommands": 4815,
+  "ActualSubmitCommands": 4815,
+  "ExpectedCancelCommands": 4805,
+  "ActualCancelCommands": 4805,
+  "PersistedSubmitResults": 4815,
+  "FinalBookEmpty": true,
+  "DatabaseRemoved": true
+}

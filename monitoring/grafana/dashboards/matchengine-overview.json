@@ -2,7 +2,7 @@
   "id": null,
   "uid": "matchengine-overview",
   "title": "MatchEngine Overview",
-  "description": "Queue processing and SQL command append telemetry for the local matching engine.",
+  "description": "Queue processing, command append and idempotency telemetry for the local matching engine.",
   "tags": [
     "matchengine",
     "local",
@@ -562,9 +562,9 @@
     },
     {
       "id": 9,
-      "title": "SQL command append duration",
+      "title": "Persistence operation duration",
       "type": "timeseries",
-      "description": "Only AppendAsync SaveChangesAsync is instrumented (append_command). Includes EF/client/network work, not just SQL execution. Does not include idempotency reads or saving the result. No data until an append is observed.",
+      "description": "append_command covers SaveChangesAsync; find_submit/find_submit_result cover keyed SQL reads plus mapping/deserialization; save_submit_result covers serialization, update and affected-row validation. These wall-clock scopes include EF/client/network/scheduling work, not just SQL execution. Input validation before the operation is excluded. A missing record is a successful lookup; rejected result overwrite is an error. Recovery batch reads and pure matching are not separately instrumented.",
       "gridPos": {
         "x": 0,
         "y": 20,
@@ -656,7 +656,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Metrics cover queue processing attempts, **not all HTTP requests**. Rates/quantiles use a 1-minute window; allow at least two scrapes and generate traffic. Idle histograms may show gaps/NaN. SQL panels stay empty until a command is appended. Histogram percentiles are bucket estimates, especially uncertain with few requests. API scrape status is separate from `/health/ready`. This dashboard is for observation, **not a capacity or hard real-time guarantee**."
+        "content": "Metrics cover queue processing attempts, **not all HTTP requests**. Rates/quantiles use a 1-minute window; allow at least two scrapes and generate traffic. Idle histograms may show gaps/NaN. Persistence panels require SQL store traffic; snapshot reads do not produce it. Histogram percentiles are bucket estimates, especially uncertain with few requests. API scrape status is separate from `/health/ready`. This dashboard is for observation, **not a capacity or hard real-time guarantee**."
       }
     }
   ],

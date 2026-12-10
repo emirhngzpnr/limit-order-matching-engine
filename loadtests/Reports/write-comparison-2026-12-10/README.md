@@ -25,6 +25,8 @@ Several-second POST latencies recurred; they are not hidden by the p95 values or
 
 This narrows the observation but does not identify a cause. The existing persistence metric covers only command append. Idempotency lookups and saving the result are currently inside total processing but not separately instrumented; SQL waits, GC, scheduling and host effects have not been traced. The next bounded investigation is to instrument those persistence operations, then collect targeted evidence if necessary. Do not change matching data structures based on this report alone.
 
+Follow-up: the [idempotency timing diagnostic](../idempotency-diagnostic-2026-12-10/README.md) adds those scopes and records a reproduced pause in the result-save scope. The earlier raw reports remain unchanged.
+
 ## Limits
 
 These are closed-loop workloads: a slow response reduces offered rate. The API, SQL Server, load generator and monitoring share a development machine. There is no dedicated warm-up, randomized phase order, CPU/GC capture or large seeded book. Twenty sequential callers do not saturate a 1,000-entry channel. This comparison does not establish maximum fixed-rate capacity, queue-overflow behavior or production p99.

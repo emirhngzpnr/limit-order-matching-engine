@@ -13,7 +13,7 @@ internal static class PersistenceMetrics
         Meter.CreateHistogram<double>(
             name: "matchengine.persistence.operation.duration",
             unit: "s",
-            description: "Kalıcı kayıt işleminin tamamlanma süresi.");
+            description: "Kalıcı kayıt veya idempotency işleminin tamamlanma süresi.");
 
     internal static void RecordOperation(
         string operation,

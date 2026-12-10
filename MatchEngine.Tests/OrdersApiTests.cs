@@ -972,5 +972,15 @@ public class OrdersApiTests : IAsyncLifetime
                 StringComparison.Ordinal) &&
             line.Contains("operation=\"append_command\"") &&
             line.Contains("outcome=\"success\""));
+
+        foreach (var operation in new[] { "find_submit", "save_submit_result" })
+        {
+            Assert.Contains(lines, line =>
+                line.StartsWith(
+                    "matchengine_persistence_operation_duration_seconds_count{",
+                    StringComparison.Ordinal) &&
+                line.Contains($"operation=\"{operation}\"") &&
+                line.Contains("outcome=\"success\""));
+        }
     }
 }

@@ -1,0 +1,136 @@
+{
+  "QueryTimeUnixSeconds": 1796900718,
+  "Scope": "Cumulative scrape counters near run completion; final scrape may precede the last few requests. Correlation is not per-request tracing or SQL Server execution time.",
+  "SqlOperationsOverOneSecond": {
+    "Query": "sum by (operation) (matchengine_persistence_operation_duration_seconds_count{job=\"matchengine-write-loadtest\"}) - sum by (operation) (matchengine_persistence_operation_duration_seconds_bucket{job=\"matchengine-write-loadtest\",le=\"1.0\"})",
+    "Result": [
+      {
+        "metric": {
+          "operation": "append_command"
+        },
+        "value": [
+          1796900718,
+          "0"
+        ]
+      },
+      {
+        "metric": {
+          "operation": "find_submit"
+        },
+        "value": [
+          1796900718,
+          "0"
+        ]
+      },
+      {
+        "metric": {
+          "operation": "save_submit_result"
+        },
+        "value": [
+          1796900718,
+          "1"
+        ]
+      }
+    ],
+    "Status": "success"
+  },
+  "ProcessingOverOneSecond": {
+    "Query": "sum by (request_type) (matchengine_request_processing_duration_seconds_count{job=\"matchengine-write-loadtest\"}) - sum by (request_type) (matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-write-loadtest\",le=\"1.0\"})",
+    "Result": [
+      {
+        "metric": {
+          "request_type": "snapshot"
+        },
+        "value": [
+          1796900718,
+          "0"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "submit"
+        },
+        "value": [
+          1796900718,
+          "1"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "cancel"
+        },
+        "value": [
+          1796900718,
+          "0"
+        ]
+      }
+    ],
+    "Status": "success"
+  },
+  "WaitingOverOneSecond": {
+    "Query": "sum by (request_type) (matchengine_request_wait_duration_seconds_count{job=\"matchengine-write-loadtest\"}) - sum by (request_type) (matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-write-loadtest\",le=\"1.0\"})",
+    "Result": [
+      {
+        "metric": {
+          "request_type": "snapshot"
+        },
+        "value": [
+          1796900718,
+          "0"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "submit"
+        },
+        "value": [
+          1796900718,
+          "7"
+        ]
+      },
+      {
+        "metric": {
+          "request_type": "cancel"
+        },
+        "value": [
+          1796900718,
+          "2"
+        ]
+      }
+    ],
+    "Status": "success"
+  },
+  "PersistenceOperationCounts": {
+    "Query": "sum by (operation) (matchengine_persistence_operation_duration_seconds_count{job=\"matchengine-write-loadtest\"})",
+    "Result": [
+      {
+        "metric": {
+          "operation": "append_command"
+        },
+        "value": [
+          1796900718,
+          "9620"
+        ]
+      },
+      {
+        "metric": {
+          "operation": "find_submit"
+        },
+        "value": [
+          1796900718,
+          "4815"
+        ]
+      },
+      {
+        "metric": {
+          "operation": "save_submit_result"
+        },
+        "value": [
+          1796900718,
+          "4815"
+        ]
+      }
+    ],
+    "Status": "success"
+  }
+}
