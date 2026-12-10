@@ -2,7 +2,8 @@
 
 param(
     [ValidateSet('Smoke', 'Compare')]
-    [string] $Profile = 'Smoke'
+    [string] $Profile = 'Smoke',
+    [switch] $SqlDiagnostics
 )
 
 $ErrorActionPreference = 'Stop'
@@ -68,6 +69,12 @@ try {
         *> (Join-Path $resultsDirectory 'write-migrations.log')
     if ($LASTEXITCODE -ne 0) { throw 'Isolated database migration failed.' }
 
+    if ($SqlDiagnostics) {
+        . (Join-Path $PSScriptRoot 'SqlDiagnostics.ps1')
+        Enable-IsolatedQueryStore $isolatedConnection $databaseName
+        Write-Output 'SQL diagnostics enabled only for the generated database.'
+    }
+
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = (Get-Command dotnet).Source
     $startInfo.ArgumentList.Add((Join-Path $apiBuildDirectory 'MatchEngine.Api.dll'))
@@ -81,6 +88,12 @@ try {
     $startInfo.Environment['ASPNETCORE_ENVIRONMENT'] = 'LoadTesting'
     $startInfo.Environment['Logging__LogLevel__Default'] = 'Warning'
     $startInfo.Environment['Logging__LogLevel__Microsoft'] = 'Warning'
+    if ($SqlDiagnostics) {
+        $startInfo.Environment['Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command'] = 'Information'
+        $startInfo.Environment['Logging__Console__FormatterName'] = 'json'
+        $startInfo.Environment['Logging__Console__FormatterOptions__TimestampFormat'] = 'O'
+        $startInfo.Environment['Logging__Console__FormatterOptions__UseUtcTimestamp'] = 'true'
+    }
 
     $apiProcess = [System.Diagnostics.Process]::new()
     $apiProcess.StartInfo = $startInfo
@@ -165,12 +178,18 @@ try {
         throw 'Journal or persisted-result counts did not match completed workflows.'
     }
 
+    if ($SqlDiagnostics) {
+        Export-IsolatedSqlDiagnostics $isolatedConnection $databaseName `
+            (Join-Path $resultsDirectory 'sql-diagnostics.json')
+    }
+
     $verification = [ordered]@{
         RunId = $runId
         StartedAtUtc = $startedAtUtc
         CompletedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
         RepositoryRevision = (git rev-parse HEAD)
         Profile = $Profile
+        SqlDiagnostics = [bool]$SqlDiagnostics
         Phases = $phaseResults
         ApiPort = 5181
         IsolatedDatabase = $true
@@ -207,6 +226,17 @@ finally {
                     Set-Content -LiteralPath (Join-Path $resultsDirectory 'write-api-error.log')
             }
             $apiProcess.Dispose()
+            if ($SqlDiagnostics -and $null -ne $outputTask) {
+                try {
+                    Export-SafeCommandTimings (Join-Path $resultsDirectory 'write-api.log') `
+                        (Join-Path $resultsDirectory 'ef-command-timings.json')
+                }
+                catch {
+                    # A report-export failure must not skip API/database cleanup.
+                    $cleanupFailure = $_.Exception
+                    $_ | Out-String | Set-Content -LiteralPath (Join-Path $resultsDirectory 'write-diagnostics-failure.log')
+                }
+            }
         }
 
         '[]' | Set-Content -LiteralPath $targetPath -Encoding utf8

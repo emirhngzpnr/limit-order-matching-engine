@@ -67,3 +67,21 @@ Reports are written to `loadtests/results/orders-concurrent-summary.json`, `orde
 This is a controlled development-machine smoke run, not a fixed-rate capacity test. The generator, SQL Server, two APIs and monitoring can contend for host resources. Each invocation starts a fresh database; initial/cold behavior and lack of a dedicated warm-up affect the measurements.
 
 References: [running k6 in Docker](https://grafana.com/docs/k6/latest/get-started/running-k6/), [summary options](https://grafana.com/docs/k6/latest/using-k6/k6-options/reference/).
+
+## Optional SQL latency diagnostic
+
+To distinguish EF command elapsed time from SQL Server execution/compile/wait observations:
+
+```powershell
+pwsh -File loadtests/Run-IsolatedWriteTest.ps1 -Profile Compare -SqlDiagnostics
+```
+
+This mode enables Query Store runtime and wait capture only on the generated test database, before starting the isolated API. It requires SQL Server 2017 or newer and permission to change that database's Query Store settings/read its diagnostic views. It was exercised on SQL Server 2022 Developer. The normal API/database configuration is unchanged. A database-name guard rejects diagnostics against other database names.
+
+EF command logging is enabled only in the child process. Sensitive-data logging is not enabled. Raw JSON console logs stay under ignored `results/`; do not publish them. `ef-command-timings.json` contains operation names and rounded client elapsed times; `sql-diagnostics.json` contains aggregate Query Store durations, compilation counts, waits and operator/index names. SQL text, plan XML, parameter values, connection strings and physical file paths are excluded from these exports. Default-trace file-growth observations are optional and marked unavailable when they cannot be read.
+
+Query Store is an aggregate diagnostic source, not an exact command journal. Counts can lag the completed requests; validate persistence using `write-verification.json`. Compile counts are query-level values repeated across that query's plan rows and must not be summed across plans. EF elapsed time includes server/network/client scheduling effects; SQL runtime and compilation are separate observations. These measurements cannot be subtracted to identify a precise per-request network or GC delay.
+
+Query capture and command logging add overhead and change the experiment. Keep diagnostic results separate from ordinary performance baselines. A run without a long pause does not resolve an intermittent latency issue. Do not change indexes, statistics settings or timeouts solely because a previous run was slow.
+
+References: [Query Store data collection](https://learn.microsoft.com/en-us/sql/relational-databases/performance/how-query-store-collects-data?view=sql-server-ver16), [Query Store monitoring](https://learn.microsoft.com/en-us/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store?view=sql-server-ver16), [EF Core logging](https://learn.microsoft.com/en-us/ef/core/logging-events-diagnostics/simple-logging).

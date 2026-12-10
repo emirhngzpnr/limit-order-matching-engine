@@ -1,0 +1,274 @@
+{
+  "QueryStore": [
+    {
+      "ActualState": "READ_WRITE",
+      "CaptureMode": "ALL",
+      "WaitCaptureMode": "ON",
+      "StorageMiB": 1
+    }
+  ],
+  "DatabaseSettings": [
+    {
+      "AutoUpdateStats": true,
+      "AsyncAutoUpdateStats": false,
+      "AutoShrink": false
+    }
+  ],
+  "Runtime": [
+    {
+      "QueryId": 2,
+      "PlanId": 1,
+      "Operation": "other_command_read",
+      "Executions": 1,
+      "MeanDurationMs": 0.11,
+      "MaxDurationMs": 0.110000,
+      "MaxCpuMs": 0.109000,
+      "MeanLogicalReads": 0.0,
+      "CompileCount": 1,
+      "MeanCompileMs": 1.063,
+      "LastCompileMs": 1.063000
+    },
+    {
+      "QueryId": 3,
+      "PlanId": 2,
+      "Operation": "key_lookup",
+      "Executions": 251,
+      "MeanDurationMs": 0.1480199203187251,
+      "MaxDurationMs": 0.349000,
+      "MaxCpuMs": 0.349000,
+      "MeanLogicalReads": 8.701195219123505,
+      "CompileCount": 15,
+      "MeanCompileMs": 5.6322,
+      "LastCompileMs": 7.607000
+    },
+    {
+      "QueryId": 3,
+      "PlanId": 5,
+      "Operation": "key_lookup",
+      "Executions": 4641,
+      "MeanDurationMs": 0.06387179487179487,
+      "MaxDurationMs": 1.219000,
+      "MaxCpuMs": 0.417000,
+      "MeanLogicalReads": 2.0060331825037707,
+      "CompileCount": 15,
+      "MeanCompileMs": 5.6322,
+      "LastCompileMs": 7.607000
+    },
+    {
+      "QueryId": 4,
+      "PlanId": 3,
+      "Operation": "command_insert",
+      "Executions": 9774,
+      "MeanDurationMs": 0.07736044608144056,
+      "MaxDurationMs": 7.496000,
+      "MaxCpuMs": 6.993000,
+      "MeanLogicalReads": 3.121035400040925,
+      "CompileCount": 42,
+      "MeanCompileMs": 1.9828333333333332,
+      "LastCompileMs": 1.220000
+    },
+    {
+      "QueryId": 5,
+      "PlanId": 4,
+      "Operation": "result_update",
+      "Executions": 246,
+      "MeanDurationMs": 0.2559593495934959,
+      "MaxDurationMs": 0.535000,
+      "MaxCpuMs": 0.535000,
+      "MeanLogicalReads": 8.959349593495935,
+      "CompileCount": 64,
+      "MeanCompileMs": 10.84378125,
+      "LastCompileMs": 52.090000
+    },
+    {
+      "QueryId": 5,
+      "PlanId": 6,
+      "Operation": "result_update",
+      "Executions": 4641,
+      "MeanDurationMs": 0.12273410902822667,
+      "MaxDurationMs": 2.755000,
+      "MaxCpuMs": 0.922000,
+      "MeanLogicalReads": 4.363930187459599,
+      "CompileCount": 64,
+      "MeanCompileMs": 10.84378125,
+      "LastCompileMs": 52.090000
+    },
+    {
+      "QueryId": 6,
+      "PlanId": 7,
+      "Operation": "other_command_read",
+      "Executions": 2,
+      "MeanDurationMs": 3.674,
+      "MaxDurationMs": 5.201000,
+      "MaxCpuMs": 5.200000,
+      "MeanLogicalReads": 240.0,
+      "CompileCount": 1,
+      "MeanCompileMs": 0.771,
+      "LastCompileMs": 0.771000
+    },
+    {
+      "QueryId": 7,
+      "PlanId": 8,
+      "Operation": "other_command_read",
+      "Executions": 1,
+      "MeanDurationMs": 9.452,
+      "MaxDurationMs": 9.452000,
+      "MaxCpuMs": 9.450000,
+      "MeanLogicalReads": 240.0,
+      "CompileCount": 1,
+      "MeanCompileMs": 2.923,
+      "LastCompileMs": 2.923000
+    }
+  ],
+  "Waits": [
+    {
+      "PlanId": 5,
+      "WaitCategory": "Buffer IO",
+      "TotalWaitMs": 2,
+      "MaxWaitMs": 0
+    },
+    {
+      "PlanId": 6,
+      "WaitCategory": "Buffer IO",
+      "TotalWaitMs": 7,
+      "MaxWaitMs": 2
+    },
+    {
+      "PlanId": 3,
+      "WaitCategory": "Memory",
+      "TotalWaitMs": 1,
+      "MaxWaitMs": 0
+    },
+    {
+      "PlanId": 4,
+      "WaitCategory": "Memory",
+      "TotalWaitMs": 1,
+      "MaxWaitMs": 0
+    },
+    {
+      "PlanId": 6,
+      "WaitCategory": "Memory",
+      "TotalWaitMs": 21,
+      "MaxWaitMs": 0
+    },
+    {
+      "PlanId": 3,
+      "WaitCategory": "Preemptive",
+      "TotalWaitMs": 6,
+      "MaxWaitMs": 6
+    }
+  ],
+  "Plans": [
+    {
+      "PlanId": 1,
+      "Operators": [
+        "Clustered Index Seek",
+        "Top"
+      ],
+      "Indexes": [
+        "[PK_OrderCommands]"
+      ]
+    },
+    {
+      "PlanId": 2,
+      "Operators": [
+        "Clustered Index Scan",
+        "Top"
+      ],
+      "Indexes": [
+        "[PK_OrderCommands]"
+      ]
+    },
+    {
+      "PlanId": 3,
+      "Operators": [
+        "Clustered Index Insert",
+        "Compute Scalar",
+        "Constant Scan"
+      ],
+      "Indexes": [
+        "[IX_OrderCommands_IdempotencyKey]",
+        "[PK_OrderCommands]"
+      ]
+    },
+    {
+      "PlanId": 4,
+      "Operators": [
+        "Clustered Index Scan",
+        "Clustered Index Update",
+        "Compute Scalar",
+        "Filter"
+      ],
+      "Indexes": [
+        "[PK_OrderCommands]"
+      ]
+    },
+    {
+      "PlanId": 5,
+      "Operators": [
+        "Clustered Index Seek",
+        "Index Seek",
+        "Nested Loops",
+        "Top"
+      ],
+      "Indexes": [
+        "[IX_OrderCommands_IdempotencyKey]",
+        "[PK_OrderCommands]"
+      ]
+    },
+    {
+      "PlanId": 6,
+      "Operators": [
+        "Clustered Index Seek",
+        "Clustered Index Update",
+        "Compute Scalar",
+        "Filter",
+        "Index Seek",
+        "Nested Loops"
+      ],
+      "Indexes": [
+        "[IX_OrderCommands_IdempotencyKey]",
+        "[PK_OrderCommands]"
+      ]
+    },
+    {
+      "PlanId": 7,
+      "Operators": [
+        "Clustered Index Scan",
+        "Stream Aggregate"
+      ],
+      "Indexes": [
+        "[PK_OrderCommands]"
+      ]
+    },
+    {
+      "PlanId": 8,
+      "Operators": [
+        "Clustered Index Scan",
+        "Filter",
+        "Stream Aggregate"
+      ],
+      "Indexes": [
+        "[PK_OrderCommands]"
+      ]
+    }
+  ],
+  "DatabaseFiles": [
+    {
+      "FileType": "ROWS",
+      "SizeMiB": 8.000000,
+      "GrowthSetting": 8192,
+      "IsPercentGrowth": false
+    },
+    {
+      "FileType": "LOG",
+      "SizeMiB": 72.000000,
+      "GrowthSetting": 8192,
+      "IsPercentGrowth": false
+    }
+  ],
+  "FileGrowthStatus": "unavailable",
+  "FileGrowthEvents": [],
+  "SqlTextOrParametersExported": false,
+  "Notes": "Query Store runtime/compile durations are converted from microseconds to milliseconds. Waits are milliseconds. Data is aggregated, not a per-request trace. Query capture and logging affect the workload."
+}

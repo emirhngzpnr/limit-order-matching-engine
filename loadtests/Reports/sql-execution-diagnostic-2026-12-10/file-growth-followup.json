@@ -1,0 +1,10 @@
+{
+  "Source": "Default trace read after isolated database cleanup, filtered to this run database",
+  "Events": [
+    {
+      "EventType": "log_growth",
+      "ElapsedMs": 6.666000,
+      "GrowthMiB": 64.000000
+    }
+  ]
+}

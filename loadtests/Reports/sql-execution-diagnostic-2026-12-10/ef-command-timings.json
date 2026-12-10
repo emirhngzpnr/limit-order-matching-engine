@@ -1,0 +1,35 @@
+{
+  "Commands": [
+    {
+      "Operation": "command_insert",
+      "Count": 9774,
+      "MeanMs": 0.9178432576222632,
+      "MaxMs": 10.0,
+      "OverOneSecond": 0
+    },
+    {
+      "Operation": "key_lookup",
+      "Count": 4892,
+      "MeanMs": 0.13511856091578087,
+      "MaxMs": 17.0,
+      "OverOneSecond": 0
+    },
+    {
+      "Operation": "other_command_read",
+      "Count": 1,
+      "MeanMs": 36.0,
+      "MaxMs": 36.0,
+      "OverOneSecond": 0
+    },
+    {
+      "Operation": "result_update",
+      "Count": 4892,
+      "MeanMs": 1.0735895339329518,
+      "MaxMs": 54.0,
+      "OverOneSecond": 0
+    }
+  ],
+  "SlowCommands": [],
+  "SqlTextOrParametersExported": false,
+  "Notes": "Rounded EF client command elapsed milliseconds, including server/network/scheduling time; not SQL Server execution time. Only successful CommandExecuted events are summarized; no command text or parameters are exported."
+}
