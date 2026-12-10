@@ -35,6 +35,8 @@ The dashboard JSON is in `monitoring/grafana/dashboards/matchengine-overview.jso
 
 Panels show scrape availability, completed queue requests per second, processing error ratio, estimated recent attempt count, throughput/outcomes, waiting/processing p50-p95-p99, and SQL append p50-p95-p99. The duration unit is seconds; Grafana scales the display. Rates and histogram quantiles use 1-minute windows; the error ratio and attempt count use 5 minutes. Counter increases are extrapolated and may be fractional.
 
+See [API load tests](../loadtests/README.md) for a small repeatable snapshot workload to observe in this dashboard.
+
 Generate snapshot requests to populate runtime panels, then allow at least two 5-second scrapes. SQL panels require a command append; snapshot queries do not write the journal. Empty SQL panels are expected before append traffic. These dashboards do not create orders automatically.
 
 No traffic can leave percentile panels empty/NaN, and the error ratio undefined. Do not interpret those states as zero latency or proof of no errors. The error ratio includes queue processing errors such as validation/conflicts, not only fatal engine errors. Rejected HTTP requests and pending requests that never reached processing are outside these metrics. Scrape availability does not replace `/health/ready`. Percentiles are bucket estimates; low sample counts are uncertain, and percentiles of separate stages must not be subtracted.

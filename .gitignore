@@ -9,6 +9,9 @@
 # Local monitoring credentials
 /.secrets/
 
+# Generated load-test output (selected reports are preserved separately)
+/loadtests/results/
+
 # User-specific files
 *.rsuser
 *.suo

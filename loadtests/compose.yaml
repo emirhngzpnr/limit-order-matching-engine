@@ -1,0 +1,11 @@
+name: matchengine-loadtest
+
+services:
+  k6:
+    image: grafana/k6:2.4.0
+    environment:
+      BASE_URL: http://host.docker.internal:5171
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./results:/results
+    command: ["run", "/scripts/snapshot-smoke.js"]

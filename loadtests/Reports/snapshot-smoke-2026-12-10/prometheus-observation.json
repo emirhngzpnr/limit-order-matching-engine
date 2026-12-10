@@ -1,0 +1,45 @@
+{
+  "ObservationTimeUtc": "2026-12-10T10:24:35.385Z",
+  "QueryTimeUnixSeconds": 1796898275,
+  "WindowSeconds": 60,
+  "Notes": "Prometheus scrape samples in this window may include traffic outside the 30-second k6 test.",
+  "WaitingP95": {
+    "Status": "success",
+    "Query": "histogram_quantile(0.95, sum by (le) (rate(matchengine_request_wait_duration_seconds_bucket{job=\"matchengine-api\",request_type=\"snapshot\"}[1m])))",
+    "Result": [
+      {
+        "metric": {},
+        "value": [
+          1796898275,
+          "0.00009671511627906977"
+        ]
+      }
+    ]
+  },
+  "ProcessingP95": {
+    "Status": "success",
+    "Query": "histogram_quantile(0.95, sum by (le) (rate(matchengine_request_processing_duration_seconds_bucket{job=\"matchengine-api\",request_type=\"snapshot\"}[1m])))",
+    "Result": [
+      {
+        "metric": {},
+        "value": [
+          1796898275,
+          "0.000037364694328811944"
+        ]
+      }
+    ]
+  },
+  "SnapshotRate": {
+    "Status": "success",
+    "Query": "sum(rate(matchengine_requests_processed_total{job=\"matchengine-api\",request_type=\"snapshot\"}[1m]))",
+    "Result": [
+      {
+        "metric": {},
+        "value": [
+          1796898275,
+          "11.74566810305642"
+        ]
+      }
+    ]
+  }
+}
