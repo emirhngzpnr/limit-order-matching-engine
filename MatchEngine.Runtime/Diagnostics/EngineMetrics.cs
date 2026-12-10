@@ -21,6 +21,13 @@ internal static class EngineMetrics
             unit: "s",
             description: "Kuyruktan alınan isteğin işlenme süresi.");
 
+    private static readonly Histogram<double> WaitingDuration =
+    Meter.CreateHistogram<double>(
+        name: "matchengine.request.wait.duration",
+        unit: "s",
+        description:
+            "İsteğin oluşturulmasından işlemeye alınmasına kadar geçen süre.");
+
     internal static void RecordProcessing(
         string requestType,
         string outcome,
@@ -35,6 +42,20 @@ internal static class EngineMetrics
         ProcessedRequests.Add(1, tags);
 
         ProcessingDuration.Record(
+            duration.TotalSeconds,
+            tags);
+    }
+
+    internal static void RecordWaiting(
+    string requestType,
+    TimeSpan duration)
+    {
+        var tags = new TagList
+    {
+        { "request.type", requestType }
+    };
+
+        WaitingDuration.Record(
             duration.TotalSeconds,
             tags);
     }

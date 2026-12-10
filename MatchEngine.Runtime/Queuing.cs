@@ -1,6 +1,12 @@
-﻿namespace MatchEngine.Runtime.Queuing;
+﻿using System.Diagnostics;
 
-internal abstract record QueuedOrderCommand;
+namespace MatchEngine.Runtime.Queuing;
+
+internal abstract record QueuedOrderCommand
+{
+    public long CreatedAtTimestamp { get; } =
+        Stopwatch.GetTimestamp();
+}
 
 internal sealed record QueuedSubmitOrder(
     SubmitOrderCommand Command,

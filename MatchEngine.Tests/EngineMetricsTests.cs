@@ -1,7 +1,8 @@
-using System.Collections.Concurrent;
-using System.Diagnostics.Metrics;
 using MatchEngine.Persistence;
 using MatchEngine.Runtime;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
 
 namespace MatchEngine.Tests;
 
@@ -221,6 +222,216 @@ public class EngineMetricsTests
         {
             return Task.FromException(
                 new IOException("Test için kayıt hatası."));
+        }
+
+        public Task<IReadOnlyList<StoredOrderCommand>> ReadBatchAsync(
+            long afterSequenceNumber,
+            int batchSize)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
+    [Fact]
+    public async Task Queue_RecordsWaitingDurationBeforeProcessing()
+    {
+        var measurements = new ConcurrentQueue<Measurement>();
+
+        using var listener = new MeterListener();
+
+        listener.InstrumentPublished = (instrument, meterListener) =>
+        {
+            if (instrument.Meter.Name == "MatchEngine.Runtime" &&
+                instrument.Name == "matchengine.request.wait.duration")
+            {
+                meterListener.EnableMeasurementEvents(instrument);
+            }
+        };
+
+        listener.SetMeasurementEventCallback<double>(
+            (instrument, value, tags, state) =>
+            {
+                measurements.Enqueue(new Measurement(
+                    instrument.Name,
+                    value,
+                    tags.ToArray()));
+            });
+
+        listener.Start();
+
+        var processor = new OrderCommandProcessor(
+            new InMemoryCommandStore(),
+            new OrderBook());
+
+        var queue = new OrderCommandQueue(processor);
+
+        long beforeSubmit = Stopwatch.GetTimestamp();
+
+        // Tüketici henüz çalışmıyor.
+        var submitTask = queue.SubmitAsync(
+            new SubmitOrderCommand(
+                Guid.NewGuid(),
+                5,
+                100,
+                OrderSide.Buy));
+
+        long afterSubmit = Stopwatch.GetTimestamp();
+
+        queue.Complete();
+
+        long beforeConsumerStart = Stopwatch.GetTimestamp();
+
+        var consumerTask = queue.RunAsync();
+
+        await Task.WhenAll(submitTask, consumerTask)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+
+        long afterCompletion = Stopwatch.GetTimestamp();
+
+        var measurement = Assert.Single(measurements);
+
+        Assert.Equal(
+            "matchengine.request.wait.duration",
+            measurement.Name);
+
+        double minimumWait = Stopwatch.GetElapsedTime(
+            afterSubmit,
+            beforeConsumerStart).TotalSeconds;
+
+        double maximumWait = Stopwatch.GetElapsedTime(
+            beforeSubmit,
+            afterCompletion).TotalSeconds;
+
+        Assert.InRange(
+            measurement.Value,
+            minimumWait,
+            maximumWait);
+
+        var tags = measurement.Tags.ToDictionary(
+            tag => tag.Key,
+            tag => tag.Value);
+
+        Assert.Single(tags);
+        Assert.Equal("submit", tags["request.type"]);
+    }
+
+    [Fact]
+    public async Task Queue_RecordsWaitForRequestSubmittedToFullChannel()
+    {
+        var measurements = new ConcurrentQueue<Measurement>();
+
+        using var listener = new MeterListener();
+
+        listener.InstrumentPublished = (instrument, meterListener) =>
+        {
+            if (instrument.Meter.Name == "MatchEngine.Runtime" &&
+                instrument.Name == "matchengine.request.wait.duration")
+            {
+                meterListener.EnableMeasurementEvents(instrument);
+            }
+        };
+
+        listener.SetMeasurementEventCallback<double>(
+            (instrument, value, tags, state) =>
+            {
+                measurements.Enqueue(new Measurement(
+                    instrument.Name,
+                    value,
+                    tags.ToArray()));
+            });
+
+        listener.Start();
+
+        var store = new BlockingCommandStore();
+
+        var processor = new OrderCommandProcessor(
+            store,
+            new OrderBook());
+
+        var queue = new OrderCommandQueue(processor, capacity: 1);
+        var timeout = TimeSpan.FromSeconds(10);
+
+        // Tüketici başlamadığı için ilk istek kanalı doldurur.
+        var submitTask = queue.SubmitAsync(
+            new SubmitOrderCommand(
+                Guid.NewGuid(),
+                5,
+                100,
+                OrderSide.Buy));
+
+        long beforeSnapshot = Stopwatch.GetTimestamp();
+
+        // Kanal dolu: bu isteğin WriteAsync çağrısı bekleyecek.
+        var snapshotTask = queue.GetSnapshotAsync(limit: 10);
+
+        long afterSnapshot = Stopwatch.GetTimestamp();
+
+        var consumerTask = queue.RunAsync();
+
+        long beforeRelease = 0;
+
+        try
+        {
+            await store.AppendStarted.Task.WaitAsync(timeout);
+
+            Assert.False(snapshotTask.IsCompleted);
+
+            beforeRelease = Stopwatch.GetTimestamp();
+
+            store.AllowAppend.TrySetResult(true);
+
+            await Task.WhenAll(submitTask, snapshotTask)
+                .WaitAsync(timeout);
+        }
+        finally
+        {
+            store.AllowAppend.TrySetResult(true);
+            queue.Complete();
+
+            await consumerTask.WaitAsync(timeout);
+        }
+
+        long afterCompletion = Stopwatch.GetTimestamp();
+
+        Assert.Equal(2, measurements.Count);
+
+        var snapshotWait = Assert.Single(
+            measurements,
+            measurement => measurement.Tags.Any(tag =>
+                tag.Key == "request.type" &&
+                Equals(tag.Value, "snapshot")));
+
+        double minimumWait = Stopwatch.GetElapsedTime(
+            afterSnapshot,
+            beforeRelease).TotalSeconds;
+
+        double maximumWait = Stopwatch.GetElapsedTime(
+            beforeSnapshot,
+            afterCompletion).TotalSeconds;
+
+        Assert.InRange(
+            snapshotWait.Value,
+            minimumWait,
+            maximumWait);
+
+        var snapshot = await snapshotTask;
+
+        Assert.Single(snapshot.BuyOrders);
+        Assert.Empty(snapshot.SellOrders);
+    }
+    private sealed class BlockingCommandStore : IOrderCommandStore
+    {
+        public TaskCompletionSource<bool> AppendStarted { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource<bool> AllowAppend { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task AppendAsync(OrderCommand command)
+        {
+            AppendStarted.TrySetResult(true);
+
+            await AllowAppend.Task;
         }
 
         public Task<IReadOnlyList<StoredOrderCommand>> ReadBatchAsync(

@@ -133,14 +133,23 @@ public class OrderCommandQueue
                         throw;
                     }
                 }
+
                 finally
                 {
-                    var duration = Stopwatch.GetElapsedTime(startedAt);
+                    var processingDuration = Stopwatch.GetElapsedTime(startedAt);
+
+                    var waitingDuration = Stopwatch.GetElapsedTime(
+                        request.CreatedAtTimestamp,
+                        startedAt);
+
+                    EngineMetrics.RecordWaiting(
+                        requestType,
+                        waitingDuration);
 
                     EngineMetrics.RecordProcessing(
                         requestType,
                         outcome,
-                        duration);
+                        processingDuration);
                 }
 
             }
