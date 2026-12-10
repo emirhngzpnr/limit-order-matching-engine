@@ -27,7 +27,17 @@ The API and SQL Server run on Windows. Prometheus and Grafana run as Linux conta
 
 Prometheus: <http://localhost:9090>. Check the target in the Status/Targets screen or query `up{job="matchengine-api"}` (expected value: `1`). Allow at least one scrape interval after starting the API. A stopped API produces a down target even while the monitoring containers are healthy.
 
-Grafana: <http://localhost:3000>. Username: `admin`. Read the password locally from `.secrets/grafana_admin_password`; do not paste it into chats, screenshots or tracked files. The Prometheus data source is provisioned automatically. Dashboard creation is a later step.
+Grafana: <http://localhost:3000>. Username: `admin`. Read the password locally from `.secrets/grafana_admin_password`; do not paste it into chats, screenshots or tracked files. The Prometheus data source and the [MatchEngine Overview dashboard](http://localhost:3000/d/matchengine-overview) are provisioned automatically.
+
+## Dashboard
+
+The dashboard JSON is in `monitoring/grafana/dashboards/matchengine-overview.json`. Its provider reads the mounted files every 15 seconds (polling works with Docker Desktop bind mounts). Additions to Compose mounts require `docker compose up -d`; JSON edits are then picked up automatically. Update the JSON in Git; UI saving is disabled so a container replacement can reproduce the dashboard.
+
+Panels show scrape availability, completed queue requests per second, processing error ratio, estimated recent attempt count, throughput/outcomes, waiting/processing p50-p95-p99, and SQL append p50-p95-p99. The duration unit is seconds; Grafana scales the display. Rates and histogram quantiles use 1-minute windows; the error ratio and attempt count use 5 minutes. Counter increases are extrapolated and may be fractional.
+
+Generate snapshot requests to populate runtime panels, then allow at least two 5-second scrapes. SQL panels require a command append; snapshot queries do not write the journal. Empty SQL panels are expected before append traffic. These dashboards do not create orders automatically.
+
+No traffic can leave percentile panels empty/NaN, and the error ratio undefined. Do not interpret those states as zero latency or proof of no errors. The error ratio includes queue processing errors such as validation/conflicts, not only fatal engine errors. Rejected HTTP requests and pending requests that never reached processing are outside these metrics. Scrape availability does not replace `/health/ready`. Percentiles are bucket estimates; low sample counts are uncertain, and percentiles of separate stages must not be subtracted.
 
 ## Networking and persistence
 
@@ -59,3 +69,5 @@ The images use pinned version tags. Review release notes and update deliberately
 - [Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/)
 - [Grafana secret-file configuration](https://grafana.com/docs/grafana/latest/setup-grafana/configure-docker/)
 - [Prometheus container installation](https://prometheus.io/docs/prometheus/latest/installation/)
+- [Grafana dashboard provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/)
+- [Prometheus histogram quantiles](https://prometheus.io/docs/prometheus/latest/querying/functions/#histogram_quantile)

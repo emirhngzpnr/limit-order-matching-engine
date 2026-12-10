@@ -1,0 +1,13 @@
+apiVersion: 1
+
+providers:
+  - name: matchengine
+    orgId: 1
+    folder: MatchEngine
+    folderUid: matchengine
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 15
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
