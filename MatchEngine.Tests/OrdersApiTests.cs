@@ -907,4 +907,70 @@ public class OrdersApiTests : IAsyncLifetime
         Assert.Equal(503, problem.Status);
         Assert.Equal("Motor kullanılamıyor.", problem.Title);
     }
+
+    [Fact]
+    public async Task GetMetrics_ExportsRuntimeAndPersistenceMeasurements()
+    {
+        using var orderResponse = await PostOrderAsync(
+            new
+            {
+                quantity = 5,
+                limitPrice = 100,
+                side = "Buy"
+            });
+
+        Assert.Equal(HttpStatusCode.OK, orderResponse.StatusCode);
+
+        // Aynı kuyruktaki bu istek, önceki submit işleminin
+        // finally bloğu tamamlandıktan sonra işlenebilir.
+        using var snapshotResponse = await _client.GetAsync(
+            "/order-book?limit=10");
+
+        Assert.Equal(HttpStatusCode.OK, snapshotResponse.StatusCode);
+
+        using var metricsResponse = await _client.GetAsync("/metrics");
+
+        Assert.Equal(HttpStatusCode.OK, metricsResponse.StatusCode);
+
+        var content = await metricsResponse.Content.ReadAsStringAsync();
+
+        var lines = content.Split(
+            '\n',
+            StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Contains(lines, line =>
+            line.StartsWith(
+                "matchengine_requests_processed",
+                StringComparison.Ordinal) &&
+            line.Contains("request_type=\"submit\"") &&
+            line.Contains("outcome=\"success\""));
+
+        string[] histogramNames =
+        {
+        "matchengine_request_processing_duration_seconds",
+        "matchengine_request_wait_duration_seconds",
+        "matchengine_persistence_operation_duration_seconds"
+    };
+
+        foreach (var histogramName in histogramNames)
+        {
+            Assert.Contains(lines, line =>
+                line.StartsWith(
+                    histogramName + "_count{",
+                    StringComparison.Ordinal));
+
+            Assert.Contains(lines, line =>
+                line.StartsWith(
+                    histogramName + "_bucket{",
+                    StringComparison.Ordinal) &&
+                line.Contains("le=\"0.005\""));
+        }
+
+        Assert.Contains(lines, line =>
+            line.StartsWith(
+                "matchengine_persistence_operation_duration_seconds_count{",
+                StringComparison.Ordinal) &&
+            line.Contains("operation=\"append_command\"") &&
+            line.Contains("outcome=\"success\""));
+    }
 }

@@ -3,6 +3,7 @@ using MatchEngine.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 using MatchEngine.Api.Errors;
+using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,14 +41,62 @@ builder.Services.AddHostedService<EngineHostedService>(
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
+builder.Services
+    .AddOpenTelemetry()
+    .WithMetrics(metrics =>
+    {
+        metrics.AddMeter(
+            "MatchEngine.Runtime",
+            "MatchEngine.Persistence");
+
+        double[] durationBoundaries =
+        {
+            0.00001, // 10 mikrosaniye
+            0.00005, // 50 mikrosaniye
+            0.0001,  // 100 mikrosaniye
+            0.0005,  // 500 mikrosaniye
+            0.001,   // 1 milisaniye
+            0.005,   // 5 milisaniye
+            0.01,    // 10 milisaniye
+            0.025,   // 25 milisaniye
+            0.05,    // 50 milisaniye
+            0.1,     // 100 milisaniye
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10
+        };
+
+        string[] durationMetrics =
+        {
+            "matchengine.request.processing.duration",
+            "matchengine.request.wait.duration",
+            "matchengine.persistence.operation.duration"
+        };
+
+        foreach (var metricName in durationMetrics)
+        {
+            metrics.AddView(
+                metricName,
+                new ExplicitBucketHistogramConfiguration
+                {
+                    Boundaries = durationBoundaries
+                });
+        }
+
+        metrics.AddPrometheusExporter();
+    });
 
 var app = builder.Build();
 
 
 app.UseExceptionHandler();
 
-
 app.MapControllers();
+
+app.MapPrometheusScrapingEndpoint();
 
 
 if (app.Environment.IsDevelopment())
