@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Local monitoring credentials
+/.secrets/
+
 # User-specific files
 *.rsuser
 *.suo

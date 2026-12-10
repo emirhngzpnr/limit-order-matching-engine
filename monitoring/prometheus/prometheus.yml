@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 3s
+
+scrape_configs:
+  - job_name: matchengine-api
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - host.docker.internal:5171
