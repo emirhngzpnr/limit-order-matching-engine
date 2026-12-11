@@ -18,11 +18,16 @@ public class QueueAdmissionApiTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     [Theory]
-    [InlineData("Buy")]
-    [InlineData("Sell")]
-    [InlineData("Cancel")]
-    [InlineData("Snapshot")]
-    public async Task FullQueue_Returns503AndRetryAfterWithoutApplyingRejectedRequest(string requestType)
+    [InlineData("Buy", false)]
+    [InlineData("Sell", false)]
+    [InlineData("Cancel", false)]
+    [InlineData("Snapshot", false)]
+    [InlineData("Buy", true)]
+    [InlineData("Sell", true)]
+    [InlineData("Cancel", true)]
+    [InlineData("Snapshot", true)]
+    public async Task FullQueue_Returns503AndRetryAfterWithoutApplyingRejectedRequest(
+        string requestType, bool waitingLimitReached)
     {
         var configured = Environment.GetEnvironmentVariable("MATCHENGINE_SQL_CONNECTION")
             ?? throw new InvalidOperationException("MATCHENGINE_SQL_CONNECTION ortam değişkenini ayarla.");
@@ -53,7 +58,9 @@ public class QueueAdmissionApiTests
                     services.Configure<EngineQueueOptions>(queue =>
                     {
                         queue.Capacity = 1;
-                        queue.AdmissionTimeout = TimeSpan.FromMilliseconds(100);
+                        queue.MaxPendingAdmissions = 1;
+                        queue.AdmissionTimeout = waitingLimitReached
+                            ? TimeSpan.FromSeconds(10) : TimeSpan.FromMilliseconds(100);
                     });
                 });
             });
@@ -73,6 +80,8 @@ public class QueueAdmissionApiTests
                 // Fill the slot through the engine to establish admission synchronously.
                 var second = new SubmitOrderCommand(Guid.NewGuid(), 3, 101, OrderSide.Buy, Guid.NewGuid());
                 var secondTask = engine.SubmitAsync(second);
+                Task<OrderBookSnapshot>? waitingAdmission = waitingLimitReached
+                    ? engine.GetSnapshotAsync() : null;
 
                 using var rejectedRequest = requestType switch
                 {
@@ -91,11 +100,22 @@ public class QueueAdmissionApiTests
                 Assert.True(service.IsReady);
                 Assert.False(firstResponseTask.IsCompleted);
                 Assert.False(secondTask.IsCompleted);
+                if (waitingAdmission is not null)
+                {
+                    // Rejection must not wait for the already-pending request's timer to expire.
+                    Assert.False(waitingAdmission.IsCompleted);
+                }
 
                 gate.Release();
                 using var firstResponse = await firstResponseTask.WaitAsync(Timeout);
                 Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
                 await secondTask.WaitAsync(Timeout);
+                if (waitingAdmission is not null)
+                {
+                    var snapshot = await waitingAdmission.WaitAsync(Timeout);
+                    Assert.Equal(2, snapshot.BuyOrders.Count);
+                    Assert.Empty(snapshot.SellOrders);
+                }
                 await engine.GetSnapshotAsync().WaitAsync(Timeout); // Drain barrier for any ghost write.
 
                 await using (var verification = new MatchEngineDbContext(options))

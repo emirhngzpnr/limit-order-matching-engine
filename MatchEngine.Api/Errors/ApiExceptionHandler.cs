@@ -18,7 +18,7 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken cancellationToken)
     {
-        var admissionRejected = exception is QueueAdmissionTimeoutException;
+        var admissionRejected = exception is QueueAdmissionTimeoutException or QueueAdmissionLimitException;
         var statusCode = admissionRejected
             ? StatusCodes.Status503ServiceUnavailable
             : exception is BadHttpRequestException badRequest
@@ -28,7 +28,8 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         if (admissionRejected)
         {
             httpContext.Response.Headers.RetryAfter = "1";
-            _logger.LogWarning("Motor kuyruğuna giriş süresi doldu. TraceId: {TraceId}",
+            _logger.LogWarning("Motor kuyruğuna giriş reddedildi. Reason: {Reason}; TraceId: {TraceId}",
+                exception is QueueAdmissionLimitException ? "waiter_limit" : "timeout",
                 httpContext.TraceIdentifier);
         }
         else if (statusCode >= 500)

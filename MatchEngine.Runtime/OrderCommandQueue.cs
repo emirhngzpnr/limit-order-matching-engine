@@ -11,12 +11,15 @@ public class OrderCommandQueue
     private readonly Channel<QueuedOrderCommand> _channel;
     private readonly OrderCommandProcessor _processor;
     private readonly TimeSpan _admissionTimeout;
+    private readonly int _maxPendingAdmissions;
+    private int _pendingAdmissions;
     private int _consumerStarted;
 
     public OrderCommandQueue(
         OrderCommandProcessor processor,
         int capacity = 1000,
-        TimeSpan? admissionTimeout = null)
+        TimeSpan? admissionTimeout = null,
+        int maxPendingAdmissions = 100)
     {
         ArgumentNullException.ThrowIfNull(processor);
 
@@ -24,9 +27,11 @@ public class OrderCommandQueue
         {
             throw new ArgumentOutOfRangeException(nameof(capacity));
         }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxPendingAdmissions);
 
         _processor = processor;
         _admissionTimeout = ResolveAdmissionTimeout(admissionTimeout);
+        _maxPendingAdmissions = maxPendingAdmissions;
 
         var options = new BoundedChannelOptions(capacity)
         {
@@ -228,16 +233,44 @@ public class OrderCommandQueue
             return;
         }
 
-        using var deadline = new CancellationTokenSource(_admissionTimeout);
+        if (!TryReserveAdmissionWait())
+        {
+            throw new QueueAdmissionLimitException();
+        }
+
         try
         {
-            // Cancel the write itself: a rejected request must never be enqueued later.
-            await _channel.Writer.WriteAsync(request, deadline.Token);
+            using var deadline = new CancellationTokenSource(_admissionTimeout);
+            try
+            {
+                // Cancel the write itself: a rejected request must never be enqueued later.
+                await _channel.Writer.WriteAsync(request, deadline.Token);
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+            {
+                throw new QueueAdmissionTimeoutException();
+            }
         }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        finally
         {
-            throw new QueueAdmissionTimeoutException();
+            // Release on admission, timeout or channel closure, not after order execution.
+            Interlocked.Decrement(ref _pendingAdmissions);
         }
+    }
+
+    private bool TryReserveAdmissionWait()
+    {
+        var current = Volatile.Read(ref _pendingAdmissions);
+        while (current < _maxPendingAdmissions)
+        {
+            var observed = Interlocked.CompareExchange(ref _pendingAdmissions, current + 1, current);
+            if (observed == current)
+            {
+                return true;
+            }
+            current = observed;
+        }
+        return false;
     }
 
     public void Complete()

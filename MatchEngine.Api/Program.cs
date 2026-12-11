@@ -17,6 +17,8 @@ builder.Services.AddOptions<EngineQueueOptions>()
     .BindConfiguration("EngineQueue")
     .Validate(options => options.Capacity > 0,
         "EngineQueue:Capacity pozitif olmalıdır.")
+    .Validate(options => options.MaxPendingAdmissions > 0,
+        "EngineQueue:MaxPendingAdmissions pozitif olmalıdır.")
     .Validate(options => options.AdmissionTimeout > TimeSpan.Zero &&
         options.AdmissionTimeout.TotalMilliseconds <= uint.MaxValue - 1,
         "EngineQueue:AdmissionTimeout geçerli, pozitif bir timer süresi olmalıdır.")

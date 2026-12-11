@@ -80,7 +80,8 @@ public sealed class EngineHostedService : IHostedService
                 store,
                 capacity: _queueOptions.Capacity,
                 stoppingToken: cancellationToken,
-                admissionTimeout: _queueOptions.AdmissionTimeout);
+                admissionTimeout: _queueOptions.AdmissionTimeout,
+                maxPendingAdmissions: _queueOptions.MaxPendingAdmissions);
         }
         catch
         {

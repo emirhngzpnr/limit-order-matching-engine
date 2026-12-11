@@ -71,7 +71,7 @@ References: [Hosted-service shutdown](https://learn.microsoft.com/en-us/aspnet/c
 
 `QueueAdmissionTests` fills a channel before starting its consumer and verifies timed-out submit, cancellation and snapshot writes are rejected. It then starts the consumer and opens capacity before closing admission; rejected writes must not run later. A capacity-opening test verifies a waiting writer can succeed. Another test admits a writer that was initially blocked, keeps processing paused beyond its admission budget, and verifies the accepted task still completes normally when released. A subsequent admission timeout provides the elapsed-budget signal, without sleeping or asserting exact millisecond timing. Invalid timer durations are rejected.
 
-`QueueAdmissionApiTests` tests real HTTP responses and SQL state for buy, sell, cancellation and snapshot overload. It pauses the first SQL INSERT, fills the only channel slot through the engine, and issues a further HTTP request. It verifies 503 ProblemDetails, `Retry-After: 1`, engine readiness, no delayed command append after capacity opens, and successful POST retry/duplicate retry with the original key. The test API uses capacity 1 and a 100 ms admission budget; normal API defaults remain 1,000 slots and 250 ms. These are deterministic saturation conditions with a real timer, not a calibrated latency benchmark or proof of maximum HTTP concurrency.
+`QueueAdmissionApiTests` tests real HTTP responses and SQL state for buy, sell, cancellation and snapshot overload. It pauses the first SQL INSERT, fills the only channel slot through the engine, and issues a further HTTP request. It verifies 503 ProblemDetails, `Retry-After: 1`, engine readiness, no delayed command append after capacity opens, and successful POST retry/duplicate retry with the original key. Timeout cases use capacity 1 and a 100 ms admission budget. Waiter-limit cases also occupy the single admission-wait reservation with a snapshot and use a long budget; the HTTP request must be rejected while that snapshot is still pending, then the snapshot completes after SQL is released. Normal API defaults remain 1,000 channel slots, 100 pending admission reservations and 250 ms. These are controlled saturation conditions, not a calibrated latency benchmark or proof of maximum HTTP concurrency.
 
 The token is supplied to `ChannelWriter.WriteAsync`, not a timeout wrapper around the entire command task. Cancellation removes a write waiting for capacity; a successfully admitted request continues waiting for its result outside the admission scope. If acceptance wins a race with deadline expiry, the request remains accepted. No thread is forcibly stopped and no SQL operation is cancelled by this policy.
 
@@ -82,6 +82,12 @@ dotnet test MatchEngine.Tests -c Release --filter "FullyQualifiedName~QueueAdmis
 ```
 
 References: [ChannelWriter.WriteAsync cancellation](https://learn.microsoft.com/en-us/dotnet/api/system.threading.channels.channelwriter-1.writeasync?view=net-10.0), [503 and Retry-After semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.4).
+
+`AdmissionWaiterLimitTests` separately verifies immediate rejection for submit/cancel/snapshot calls when the waiting area is full, reservation reuse after successful admission, timeout and channel closure, and validation before recovery. A concurrent case starts 32 admission attempts against a full channel and a wait limit of 4; exactly four can wait, and only those plus the initially accepted request are processed once the consumer starts. These tests use an in-memory store and a long budget where timing is not the subject. Immediate rejection is checked through completed tasks, not a wall-clock millisecond threshold.
+
+```powershell
+dotnet test MatchEngine.Tests -c Release --filter "FullyQualifiedName~AdmissionWaiterLimitTests|FullyQualifiedName~QueueAdmissionApiTests"
+```
 
 ## Forced process termination and missing-result repair
 
