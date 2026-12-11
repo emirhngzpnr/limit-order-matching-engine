@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\MatchEngine.CrashProbe\MatchEngine.CrashProbe.csproj" />
     <ProjectReference Include="..\MatchEngine\MatchEngine.csproj" />
     <ProjectReference Include="..\MatchEngine.Persistence\MatchEngine.Persistence.csproj" />
     <ProjectReference Include="..\MatchEngine.Runtime\MatchEngine.Runtime.csproj" />

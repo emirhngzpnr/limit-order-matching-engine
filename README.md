@@ -59,6 +59,7 @@ The channel's single consumer is a concurrency boundary, not a dedicated OS thre
 | `MatchEngine.Api` | Controllers, request validation, ProblemDetails, hosting, health endpoints, Swagger and metrics export. |
 | `MatchEngine.Worker` | Alternative worker host for the engine; not required to run the API. |
 | `MatchEngine.Tests` | Core, queue, SQL, recovery, idempotency, hosting and API tests. |
+| `MatchEngine.CrashProbe` | Test-only child executable for controlled persistence boundaries and forced-process recovery checks. It is not an API or deployment component. |
 | `MatchEngine.Benchmarks` | BenchmarkDotNet scenarios for the in-memory core, without HTTP or SQL. |
 
 ## Run locally on Windows
@@ -168,11 +169,11 @@ Benchmark cycles often include reinsertion to keep book size constant; they are 
 
 The journal currently replays from the beginning. Periodic durable checkpoints, retention and bounded startup time are not implemented. The API's `OrderSnapshot` is a read model, not a durable recovery checkpoint. The SQL command journal is application-level persistence, not a custom file-based WAL implementation.
 
-Clean shutdown/restart is integration-tested, but forced process termination and power-loss scenarios are not end-to-end validated. Shutdown drains accepted work without enforcing a hard cancellation deadline; a blocked SQL operation can delay it. Intermittent multi-second API delays observed in earlier load tests have not been conclusively explained or fixed.
+Clean shutdown/restart is integration-tested. Separate-process tests also kill the engine after command append and immediately before submission-result persistence, then start a fresh process to verify repair and retry safety. These selected boundaries do not simulate power loss, a SQL Server crash, interruption during a database commit, or HTTP delivery failures. Shutdown drains accepted work without enforcing a hard cancellation deadline; a blocked SQL operation can delay it. Intermittent multi-second API delays observed in earlier load tests have not been conclusively explained or fixed.
 
 Potential follow-up work, outside the current documented scope:
 
-1. Fault-injection scenarios around command persistence, result persistence and process termination.
+1. Extend fault coverage to uncertain commits, failure during recovery and HTTP response-loss windows.
 2. A defined shutdown deadline policy and queue-saturation behavior under controlled load.
 3. Durable checkpoints to reduce replay time, with measured recovery cost.
 4. Instrument definitions and tick-size rules before adding multiple books, accounts or risk checks.

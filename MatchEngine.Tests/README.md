@@ -56,3 +56,28 @@ The gate is always released in cleanup, including after a failed assertion. Time
 This validates cooperative engine draining and a clean in-process restart with real SQL persistence. It does not test SIGKILL/power loss, an OS process restart, HTTP response delivery during web-server shutdown, or cancellation after the Host shutdown deadline. A request is accepted here when its channel write completes; a caller waiting for capacity is covered separately by `Queue_WaitsWhenFullAndRejectsBlockedWriteOnCompletion`.
 
 `EngineHostedService.StopAsync` currently waits for the engine to drain without enforcing its cancellation token as a hard deadline. A permanently blocked database operation can therefore delay shutdown until that operation fails or times out. Do not describe this test as a hard real-time or unconditional lossless-shutdown guarantee.
+
+## Forced process termination and missing-result repair
+
+`EngineCrashRecoveryTests` adds two theory cases for `ProcessTermination_RepairsMissingResultAndPreventsDuplicateFill`:
+
+| Boundary | What completed before the child signals the parent |
+| --- | --- |
+| `AfterAppend` | The buy command's SQL append completed; the processor has not yet applied it to the book. |
+| `BeforeSaveResult` | The command was appended and matching completed in memory; submission-result persistence has not begun. |
+
+Both use a uniquely named `MatchEngineTest_Crash_<GUID>` database containing a sale of 5 at 100. The test-only `MatchEngine.CrashProbe` console project starts a real `OrderEngine` and delegates storage to the real SQL store. A small store decorator pauses only the target buy of 2 at the selected boundary, signals `CRASH_READY:<boundary>` through stdout, and waits for termination. No delay is used to guess the timing, and no crash switches are added to production components.
+
+The parent independently checks that both commands are present and the buy's `ResultJson` is null. It then calls `Process.Kill(entireProcessTree: true)` on its own child handle and waits for a nonzero exit; the child does not call `StopAsync` or dispose its engine/context. Another independent SQL read verifies the result is still missing after termination.
+
+A second child process starts a fresh engine, replays with batch size 1, and retries the buy using the same key/payload with a different candidate order ID. The test verifies the original buy ID and trade, the same sale ID with 3 remaining before and after retry, successful recovered-engine shutdown, the repaired result in SQL, and exactly two journal commands. Child processes are reaped before the generated database is removed, including on test failure.
+
+The test project references the probe so ordinary solution/test builds include its DLL. Children run with `dotnet exec`, using the test assembly's runtimeconfig/dependency graph; there is no recursive build or `dotnet run` inside a test. Connection details and command inputs are passed through child environment variables, not command-line arguments. Probe output contains only control markers/recovery data, and failure output contains only the exception type. The probe rejects database names outside the isolated crash-test prefix.
+
+Run both cases with:
+
+```powershell
+dotnet test MatchEngine.Tests -c Release --filter "FullyQualifiedName~EngineCrashRecoveryTests"
+```
+
+These tests exercise OS process termination and a fresh process using the same SQL journal. SQL Server stays running throughout. They do not prove durability under power loss or server/storage failure, do not interrupt an in-flight commit, and do not test HTTP response delivery. The earlier `RestoreAsync_RepairsMissingResultAndMakesRetrySafe` test remains useful for targeted recovery behavior without spawning processes.
