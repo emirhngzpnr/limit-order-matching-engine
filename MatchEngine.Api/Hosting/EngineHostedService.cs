@@ -1,6 +1,7 @@
 ﻿using MatchEngine.Persistence;
 using MatchEngine.Runtime;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace MatchEngine.Api.Hosting;
 
@@ -9,6 +10,7 @@ public sealed class EngineHostedService : IHostedService
     private readonly IDbContextFactory<MatchEngineDbContext> _contextFactory;
     private readonly ILogger<EngineHostedService> _logger;
     private readonly IHostApplicationLifetime _applicationLifetime;
+    private readonly EngineQueueOptions _queueOptions;
 
     private MatchEngineDbContext? _context;
     private OrderEngine? _engine;
@@ -22,11 +24,13 @@ public sealed class EngineHostedService : IHostedService
     public EngineHostedService(
         IDbContextFactory<MatchEngineDbContext> contextFactory,
         ILogger<EngineHostedService> logger,
-        IHostApplicationLifetime applicationLifetime)
+        IHostApplicationLifetime applicationLifetime,
+        IOptions<EngineQueueOptions> queueOptions)
     {
         _contextFactory = contextFactory;
         _logger = logger;
         _applicationLifetime = applicationLifetime;
+        _queueOptions = queueOptions.Value;
     }
 
     public bool IsReady
@@ -74,7 +78,9 @@ public sealed class EngineHostedService : IHostedService
 
             engine = await OrderEngine.StartAsync(
                 store,
-                stoppingToken: cancellationToken);
+                capacity: _queueOptions.Capacity,
+                stoppingToken: cancellationToken,
+                admissionTimeout: _queueOptions.AdmissionTimeout);
         }
         catch
         {

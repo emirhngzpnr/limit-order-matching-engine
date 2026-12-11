@@ -609,7 +609,9 @@ public class OrderCommandIdempotencyTests : IAsyncLifetime
         var engine = await OrderEngine.StartAsync(
             store,
             capacity: 4,
-            batchSize: 1);
+            batchSize: 1,
+            // This test checks retry serialization, not the production admission budget.
+            admissionTimeout: TimeSpan.FromSeconds(10));
 
         try
         {

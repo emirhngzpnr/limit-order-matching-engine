@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using MatchEngine.Runtime;
 
 namespace MatchEngine.Api.Errors;
 
@@ -17,11 +18,20 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken cancellationToken)
     {
-        var statusCode = exception is BadHttpRequestException badRequest
+        var admissionRejected = exception is QueueAdmissionTimeoutException;
+        var statusCode = admissionRejected
+            ? StatusCodes.Status503ServiceUnavailable
+            : exception is BadHttpRequestException badRequest
             ? badRequest.StatusCode
             : StatusCodes.Status500InternalServerError;
 
-        if (statusCode >= 500)
+        if (admissionRejected)
+        {
+            httpContext.Response.Headers.RetryAfter = "1";
+            _logger.LogWarning("Motor kuyruğuna giriş süresi doldu. TraceId: {TraceId}",
+                httpContext.TraceIdentifier);
+        }
+        else if (statusCode >= 500)
         {
             _logger.LogError(
                 exception,
@@ -39,10 +49,14 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         var problem = new ProblemDetails
         {
             Status = statusCode,
-            Title = statusCode >= 500
+            Title = admissionRejected
+                ? "Motor şu anda yoğun."
+                : statusCode >= 500
                 ? "İşlem sırasında beklenmeyen bir hata oluştu."
                 : "HTTP isteği işlenemedi.",
-            Detail = "Hata kaydedildi. İnceleme için traceId kullanılabilir.",
+            Detail = admissionRejected
+                ? "Bu istek kuyruğa kabul edilmedi. Kısa süre sonra tekrar deneyin."
+                : "Hata kaydedildi. İnceleme için traceId kullanılabilir.",
             Instance = httpContext.Request.Path.Value
         };
 

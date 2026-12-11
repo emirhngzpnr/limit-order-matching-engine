@@ -135,7 +135,13 @@ Use Ctrl+C in the API terminal to request cooperative shutdown. Do not delete th
 
 ### Queue admission and shutdown policy
 
-The channel has 1,000 buffered slots and one consumer. When full, a caller waits for capacity rather than dropping an order. The slot limit excludes the request currently processing and callers still waiting to enter; it is not a bound on all HTTP requests or total memory. There is no separate HTTP admission deadline/rate limiter yet.
+The channel defaults to 1,000 buffered slots and one consumer. When full, a caller waits up to a configured admission budget (default 250 ms) for capacity. If admission times out, the channel write itself is cancelled: that request is rejected and must not enter later. POST, DELETE and book-query endpoints return 503 ProblemDetails with `Retry-After: 1`. The header suggests waiting one second before retrying; it does not guarantee capacity will then be available.
+
+`EngineQueue:Capacity` and `EngineQueue:AdmissionTimeout` in `MatchEngine.Api/appsettings.json` configure the API engine; `EngineQueue__Capacity` and `EngineQueue__AdmissionTimeout` are environment overrides. Capacity and duration must be positive, and the duration must fit a .NET timer. The runtime queue also defaults to 250 ms for direct/Worker callers; the API configuration section is not installed in the Worker host.
+
+Only writing to the channel has this budget. Once admitted, a request waits for normal processing even if its queue wait or SQL work takes longer than 250 ms. Timer/thread scheduling can also delay the rejection response; this is not an end-to-end latency guarantee. A free-slot fast path avoids allocating an admission timer.
+
+The slot limit excludes the request currently processing and callers still waiting to enter; it is not a bound on all HTTP requests or total memory. There is still no independent limit on the number of waiting HTTP callers, no HTTP rate limiter and no client-disconnect admission cancellation. Admission rejections never reach the consumer, so they do not increment existing processed-request counters or waiting/processing histograms.
 
 The Host's `ApplicationStopping` signal marks the engine unavailable and closes the channel writer before the web server waits for active HTTP requests. Explicit hosted-service stop also initiates this closure. Requests that never entered the channel are rejected (order endpoints map the closed channel to 503); accepted requests continue in order. Acceptance into the channel is not proof of SQL persistence or completion.
 
@@ -156,7 +162,7 @@ Only recorded commands can be replayed. An accepted request lost before SQL appe
 | `GET /health/ready` | 200 only when the engine is available; otherwise 503. |
 | `GET /metrics` | Prometheus-format runtime/persistence metrics. |
 
-Order endpoints also report engine unavailability as 503 and unexpected failures through ProblemDetails. Swagger is enabled in Development. There is currently no authentication, authorization or per-user order ownership enforcement.
+Order endpoints also report engine unavailability as 503 and unexpected failures through ProblemDetails. Admission-timeout 503 responses include `Retry-After: 1`; shutdown/unavailability 503 responses do not currently include that header. A rejected retry does not negate an earlier request with the same key: preserve the key and payload whenever the original outcome is uncertain. Swagger is enabled in Development. There is currently no authentication, authorization or per-user order ownership enforcement.
 
 ## Validation and measurement
 
@@ -186,7 +192,7 @@ Clean shutdown/restart is integration-tested, including a capacity waiter reject
 Potential follow-up work, outside the current documented scope:
 
 1. Extend fault coverage to uncertain commits, failure during recovery and HTTP response-loss windows.
-2. HTTP admission limits/timeouts and sustained queue-saturation measurement under controlled load.
+2. A bound on waiting HTTP callers, admission-rejection metrics and sustained queue-saturation measurement under controlled load.
 3. Durable checkpoints to reduce replay time, with measured recovery cost.
 4. Instrument definitions and tick-size rules before adding multiple books, accounts or risk checks.
 

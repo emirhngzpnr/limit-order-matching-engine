@@ -12,11 +12,12 @@ public sealed class OrderEngine
     private OrderEngine(
         IOrderCommandStore store,
         OrderBook book,
-        int capacity)
+        int capacity,
+        TimeSpan? admissionTimeout)
     {
         var processor = new OrderCommandProcessor(store, book);
 
-        _queue = new OrderCommandQueue(processor, capacity);
+        _queue = new OrderCommandQueue(processor, capacity, admissionTimeout);
         _consumerTask = _queue.RunAsync();
     }
 
@@ -26,7 +27,8 @@ public sealed class OrderEngine
         IOrderCommandStore store,
         int capacity = 1000,
         int batchSize = 1000,
-        CancellationToken stoppingToken = default)
+        CancellationToken stoppingToken = default,
+        TimeSpan? admissionTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(store);
 
@@ -40,6 +42,7 @@ public sealed class OrderEngine
             throw new ArgumentOutOfRangeException(nameof(batchSize));
         }
 
+        var resolvedAdmissionTimeout = OrderCommandQueue.ResolveAdmissionTimeout(admissionTimeout);
         stoppingToken.ThrowIfCancellationRequested();
 
         var recovery = new OrderBookRecovery(store);
@@ -47,7 +50,7 @@ public sealed class OrderEngine
 
         stoppingToken.ThrowIfCancellationRequested();
 
-        return new OrderEngine(store, book, capacity);
+        return new OrderEngine(store, book, capacity, resolvedAdmissionTimeout);
     }
 
     public async Task<SubmitOrderResult> SubmitAsync(

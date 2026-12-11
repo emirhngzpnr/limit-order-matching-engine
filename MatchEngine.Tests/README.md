@@ -67,6 +67,22 @@ The test signals token cancellation explicitly rather than waiting 30 seconds. I
 
 References: [Hosted-service shutdown](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services?view=aspnetcore-10.0), [Task.WaitAsync](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.waitasync).
 
+## Bounded queue admission wait
+
+`QueueAdmissionTests` fills a channel before starting its consumer and verifies timed-out submit, cancellation and snapshot writes are rejected. It then starts the consumer and opens capacity before closing admission; rejected writes must not run later. A capacity-opening test verifies a waiting writer can succeed. Another test admits a writer that was initially blocked, keeps processing paused beyond its admission budget, and verifies the accepted task still completes normally when released. A subsequent admission timeout provides the elapsed-budget signal, without sleeping or asserting exact millisecond timing. Invalid timer durations are rejected.
+
+`QueueAdmissionApiTests` tests real HTTP responses and SQL state for buy, sell, cancellation and snapshot overload. It pauses the first SQL INSERT, fills the only channel slot through the engine, and issues a further HTTP request. It verifies 503 ProblemDetails, `Retry-After: 1`, engine readiness, no delayed command append after capacity opens, and successful POST retry/duplicate retry with the original key. The test API uses capacity 1 and a 100 ms admission budget; normal API defaults remain 1,000 slots and 250 ms. These are deterministic saturation conditions with a real timer, not a calibrated latency benchmark or proof of maximum HTTP concurrency.
+
+The token is supplied to `ChannelWriter.WriteAsync`, not a timeout wrapper around the entire command task. Cancellation removes a write waiting for capacity; a successfully admitted request continues waiting for its result outside the admission scope. If acceptance wins a race with deadline expiry, the request remains accepted. No thread is forcibly stopped and no SQL operation is cancelled by this policy.
+
+Run this group with:
+
+```powershell
+dotnet test MatchEngine.Tests -c Release --filter "FullyQualifiedName~QueueAdmission"
+```
+
+References: [ChannelWriter.WriteAsync cancellation](https://learn.microsoft.com/en-us/dotnet/api/system.threading.channels.channelwriter-1.writeasync?view=net-10.0), [503 and Retry-After semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.4).
+
 ## Forced process termination and missing-result repair
 
 `EngineCrashRecoveryTests` adds two theory cases for `ProcessTermination_RepairsMissingResultAndPreventsDuplicateFill`:

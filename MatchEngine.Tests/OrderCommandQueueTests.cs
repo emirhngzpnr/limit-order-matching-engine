@@ -128,7 +128,8 @@ public class OrderCommandQueueTests
         var book = new OrderBook();
         var processor = new OrderCommandProcessor(store, book);
 
-        var queue = new OrderCommandQueue(processor, capacity: 4);
+        var queue = new OrderCommandQueue(processor, capacity: 4,
+            admissionTimeout: TimeSpan.FromSeconds(10));
 
         var commands = Enumerable.Range(0, 20)
             .Select(_ => new SubmitOrderCommand(

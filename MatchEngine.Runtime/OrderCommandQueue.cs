@@ -10,11 +10,13 @@ public class OrderCommandQueue
 {
     private readonly Channel<QueuedOrderCommand> _channel;
     private readonly OrderCommandProcessor _processor;
+    private readonly TimeSpan _admissionTimeout;
     private int _consumerStarted;
 
     public OrderCommandQueue(
         OrderCommandProcessor processor,
-        int capacity = 1000)
+        int capacity = 1000,
+        TimeSpan? admissionTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(processor);
 
@@ -24,6 +26,7 @@ public class OrderCommandQueue
         }
 
         _processor = processor;
+        _admissionTimeout = ResolveAdmissionTimeout(admissionTimeout);
 
         var options = new BoundedChannelOptions(capacity)
         {
@@ -45,7 +48,7 @@ public class OrderCommandQueue
 
         var request = new QueuedSubmitOrder(command, completion);
 
-        await _channel.Writer.WriteAsync(request);
+        await AdmitAsync(request);
 
         return await completion.Task;
     }
@@ -59,7 +62,7 @@ public class OrderCommandQueue
 
         var request = new QueuedCancelOrder(command, completion);
 
-        await _channel.Writer.WriteAsync(request);
+        await AdmitAsync(request);
 
         return await completion.Task;
     }
@@ -202,9 +205,39 @@ public class OrderCommandQueue
 
         var request = new QueuedGetSnapshot(limit, completion);
 
-        await _channel.Writer.WriteAsync(request);
+        await AdmitAsync(request);
 
         return await completion.Task;
+    }
+
+    internal static TimeSpan ResolveAdmissionTimeout(TimeSpan? admissionTimeout)
+    {
+        var duration = admissionTimeout ?? TimeSpan.FromMilliseconds(250);
+        if (duration <= TimeSpan.Zero || duration.TotalMilliseconds > uint.MaxValue - 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(admissionTimeout));
+        }
+        return duration;
+    }
+
+    private async ValueTask AdmitAsync(QueuedOrderCommand request)
+    {
+        // No timer allocation when the request can enter immediately.
+        if (_channel.Writer.TryWrite(request))
+        {
+            return;
+        }
+
+        using var deadline = new CancellationTokenSource(_admissionTimeout);
+        try
+        {
+            // Cancel the write itself: a rejected request must never be enqueued later.
+            await _channel.Writer.WriteAsync(request, deadline.Token);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            throw new QueueAdmissionTimeoutException();
+        }
     }
 
     public void Complete()
