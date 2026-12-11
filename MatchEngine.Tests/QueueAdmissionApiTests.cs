@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MatchEngine.Tests;
 
+[Collection("Engine metrics")]
 public class QueueAdmissionApiTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
@@ -98,6 +99,19 @@ public class QueueAdmissionApiTests
                 Assert.Equal("Motor şu anda yoğun.", problem.RootElement.GetProperty("title").GetString());
                 Assert.True(problem.RootElement.TryGetProperty("traceId", out _));
                 Assert.True(service.IsReady);
+                var metrics = await client.GetStringAsync("/metrics");
+                var rejectionLine = Assert.Single(metrics.Split('\n'), line =>
+                    line.StartsWith("matchengine_requests_admission_rejected_total{", StringComparison.Ordinal));
+                Assert.EndsWith("} 1", rejectionLine.Trim());
+                Assert.Contains(waitingLimitReached ? "reason=\"waiter_limit\"" : "reason=\"timeout\"", rejectionLine);
+                var requestTypeLabel = requestType switch
+                {
+                    "Buy" or "Sell" => "submit",
+                    "Cancel" => "cancel",
+                    _ => "snapshot"
+                };
+                Assert.Contains($"request_type=\"{requestTypeLabel}\"", rejectionLine);
+                Assert.DoesNotContain(rejectedKey, metrics);
                 Assert.False(firstResponseTask.IsCompleted);
                 Assert.False(secondTask.IsCompleted);
                 if (waitingAdmission is not null)

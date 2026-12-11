@@ -1,0 +1,22 @@
+[
+  {
+    "RequestType": "submit",
+    "Reason": "waiter_limit",
+    "Count": 64
+  },
+  {
+    "RequestType": "submit",
+    "Reason": "timeout",
+    "Count": 243
+  },
+  {
+    "RequestType": "cancel",
+    "Reason": "timeout",
+    "Count": 130
+  },
+  {
+    "RequestType": "cancel",
+    "Reason": "waiter_limit",
+    "Count": 4
+  }
+]

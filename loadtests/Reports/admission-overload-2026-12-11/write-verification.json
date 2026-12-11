@@ -1,0 +1,56 @@
+{
+  "RunId": "b013631a619742c1b97b74dacf14aeff",
+  "StartedAtUtc": "2026-12-11T09:23:05.8206666+00:00",
+  "CompletedAtUtc": "2026-12-11T09:23:33.9831785+00:00",
+  "RepositoryRevision": "77a19627ea7c1de225e78ae5021e934cfe994713",
+  "Profile": "Overload",
+  "SqlDiagnostics": false,
+  "OverloadQueueConfiguration": {
+    "Capacity": 1,
+    "MaxPendingAdmissions": 2,
+    "AdmissionTimeout": "00:00:00.001"
+  },
+  "AdmissionRejections": [
+    {
+      "RequestType": "submit",
+      "Reason": "waiter_limit",
+      "Count": 64
+    },
+    {
+      "RequestType": "submit",
+      "Reason": "timeout",
+      "Count": 243
+    },
+    {
+      "RequestType": "cancel",
+      "Reason": "timeout",
+      "Count": 130
+    },
+    {
+      "RequestType": "cancel",
+      "Reason": "waiter_limit",
+      "Count": 4
+    }
+  ],
+  "Phases": [
+    {
+      "Name": "orders-overload",
+      "VirtualUsers": 32,
+      "CompletedAtUtc": "2026-12-11T09:23:31.909Z",
+      "CompletedCycles": 2139,
+      "CommandRequests": 4719,
+      "HttpFailureRate": 0
+    }
+  ],
+  "ApiPort": 5181,
+  "IsolatedDatabase": true,
+  "ConcurrentCycles": 0,
+  "MatchingCycles": 0,
+  "ExpectedSubmitCommands": 2139,
+  "ActualSubmitCommands": 2139,
+  "ExpectedCancelCommands": 2139,
+  "ActualCancelCommands": 2139,
+  "PersistedSubmitResults": 2139,
+  "FinalBookEmpty": true,
+  "DatabaseRemoved": true
+}

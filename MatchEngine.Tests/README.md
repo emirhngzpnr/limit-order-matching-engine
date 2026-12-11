@@ -89,6 +89,10 @@ References: [ChannelWriter.WriteAsync cancellation](https://learn.microsoft.com/
 dotnet test MatchEngine.Tests -c Release --filter "FullyQualifiedName~AdmissionWaiterLimitTests|FullyQualifiedName~QueueAdmissionApiTests"
 ```
 
+## Admission rejection metrics
+
+`AdmissionMetricsTests` runs in the non-parallel metrics collection. Six cases cover submit/cancel/snapshot crossed with timeout/waiter-limit rejection. Each verifies exactly one counter increment with exactly the bounded `request.type` and `reason` tags, and verifies rejected work does not add to the processed-request count. A separate case confirms channel closure is not recorded as overload. The API saturation cases also belong to this collection because they read process-wide meters: `/metrics` must export exactly one rejection with the expected request type/reason and without the request's idempotency key. Exact workload totals are also verified in the isolated-process load runner.
+
 ## Forced process termination and missing-result repair
 
 `EngineCrashRecoveryTests` adds two theory cases for `ProcessTermination_RepairsMissingResultAndPreventsDuplicateFill`:

@@ -143,7 +143,7 @@ Only writing to the channel has this budget. Once admitted, a request waits for 
 
 Admission-wait slots are shared across submit, cancel and snapshot calls on one engine. Atomic reservations keep simultaneous callers within the wait limit; reservations are released as soon as a write succeeds, times out or fails, rather than after order execution. The free-slot path bypasses the wait reservation. Requests are not prioritized by endpoint or user.
 
-With the default settings, the stages hold up to one request in processing, 1,000 buffered requests and 100 reserved admission waits. This does not cap all HTTP connections, request parsing, response serialization, transient rejection allocations or total process memory. There is no HTTP rate limiter or client-disconnect admission cancellation. Admission rejections never reach the consumer, so they do not increment existing processed-request counters or waiting/processing histograms. Logs distinguish `waiter_limit` from `timeout`.
+With the default settings, the stages hold up to one request in processing, 1,000 buffered requests and 100 reserved admission waits. This does not cap all HTTP connections, request parsing, response serialization, transient rejection allocations or total process memory. There is no HTTP rate limiter or client-disconnect admission cancellation. Admission rejections never reach the consumer, so they do not increment existing processed-request counters or waiting/processing histograms. The separate `matchengine.requests.admission.rejected` counter and logs distinguish `waiter_limit` from `timeout`, with bounded request-type/reason labels.
 
 The Host's `ApplicationStopping` signal marks the engine unavailable and closes the channel writer before the web server waits for active HTTP requests. Explicit hosted-service stop also initiates this closure. Requests that never entered the channel are rejected (order endpoints map the closed channel to 503); accepted requests continue in order. Acceptance into the channel is not proof of SQL persistence or completion.
 
@@ -181,6 +181,7 @@ SQL tests need permission to create/drop their isolated databases. Some original
 - [Sorted-price-level comparison, including regressions](MatchEngine.Benchmarks/Baselines/sorted-price-levels/README.md)
 - [Local Prometheus/Grafana setup](monitoring/README.md)
 - [API snapshot/write load tests](loadtests/README.md)
+- [Controlled admission-overload observation](loadtests/Reports/admission-overload-2026-12-11/README.md)
 - [SQL latency diagnostic and unresolved intermittent pause](loadtests/Reports/sql-execution-diagnostic-2026-12-10/README.md)
 
 Benchmark cycles often include reinsertion to keep book size constant; they are not isolated single-order timings. Core nanosecond measurements exclude persistence, queueing and HTTP. API load tests run on a shared development machine and do not establish production capacity or a latency guarantee. Allocations remain; this is not a zero-allocation implementation.
@@ -194,7 +195,7 @@ Clean shutdown/restart is integration-tested, including a capacity waiter reject
 Potential follow-up work, outside the current documented scope:
 
 1. Extend fault coverage to uncertain commits, failure during recovery and HTTP response-loss windows.
-2. Admission-rejection metrics and sustained queue-saturation measurement under controlled load, followed by tuning the limits from evidence.
+2. Longer overload workloads and evidence-based tuning of admission limits; the recorded short overload probe uses deliberately reduced limits.
 3. Durable checkpoints to reduce replay time, with measured recovery cost.
 4. Instrument definitions and tick-size rules before adding multiple books, accounts or risk checks.
 

@@ -15,6 +15,22 @@ internal static class EngineMetrics
             unit: "{request}",
             description: "İşlenmesi tamamlanan istek sayısı.");
 
+    private static readonly Counter<long> AdmissionRejections =
+        Meter.CreateCounter<long>(
+            name: "matchengine.requests.admission.rejected",
+            unit: "{request}",
+            description: "Kuyruğa kabul edilmeden yoğunluk nedeniyle reddedilen istek sayısı.");
+
+    internal static void RecordAdmissionRejected(string requestType, string reason)
+    {
+        var tags = new TagList
+        {
+            { "request.type", requestType },
+            { "reason", reason }
+        };
+        AdmissionRejections.Add(1, tags);
+    }
+
     private static readonly Histogram<double> ProcessingDuration =
         Meter.CreateHistogram<double>(
             name: "matchengine.request.processing.duration",

@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 
 param(
-    [ValidateSet('Smoke', 'Compare')]
+    [ValidateSet('Smoke', 'Compare', 'Overload')]
     [string] $Profile = 'Smoke',
     [switch] $SqlDiagnostics
 )
@@ -33,6 +33,9 @@ $failure = $null
 $cleanupFailure = $null
 $verification = $null
 $startedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
+$overloadQueue = if ($Profile -eq 'Overload') {
+    [ordered]@{ Capacity = 1; MaxPendingAdmissions = 2; AdmissionTimeout = '00:00:00.001' }
+} else { $null }
 
 function Read-SqlCount([string] $query) {
     $connection = [System.Data.SqlClient.SqlConnection]::new($isolatedConnection)
@@ -88,6 +91,11 @@ try {
     $startInfo.Environment['ASPNETCORE_ENVIRONMENT'] = 'LoadTesting'
     $startInfo.Environment['Logging__LogLevel__Default'] = 'Warning'
     $startInfo.Environment['Logging__LogLevel__Microsoft'] = 'Warning'
+    if ($null -ne $overloadQueue) {
+        foreach ($entry in $overloadQueue.GetEnumerator()) {
+            $startInfo.Environment["EngineQueue__$($entry.Key)"] = [string]$entry.Value
+        }
+    }
     if ($SqlDiagnostics) {
         $startInfo.Environment['Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command'] = 'Information'
         $startInfo.Environment['Logging__Console__FormatterName'] = 'json'
@@ -120,6 +128,9 @@ try {
     $phasePlan = @($vuCounts | ForEach-Object {
         @{ Script = 'orders-concurrent'; Key = "orders-concurrent-vus$_"; VirtualUsers = $_ }
     }) + @(@{ Script = 'orders-matching'; Key = 'orders-matching'; VirtualUsers = 1 })
+    if ($Profile -eq 'Overload') {
+        $phasePlan = @(@{ Script = 'orders-overload'; Key = 'orders-overload'; VirtualUsers = 32 })
+    }
 
     $reports = @{}
     foreach ($phase in $phasePlan) {
@@ -129,6 +140,7 @@ try {
             -e BASE_URL=http://host.docker.internal:5181 `
             -e "WRITE_TEST_RUN_ID=$runId" `
             -e "CONCURRENT_VUS=$($phase.VirtualUsers)" `
+            -e "OVERLOAD_TEST=$($Profile -eq 'Overload')" `
             k6 run "/scripts/$scenario.js"
         if ($LASTEXITCODE -ne 0) { throw "The $scenario scenario failed." }
 
@@ -158,8 +170,10 @@ try {
     })
     $concurrentCycles = [long](($phaseResults | Where-Object Name -Like 'orders-concurrent-*' |
         Measure-Object -Property CompletedCycles -Sum).Sum)
-    $matchingCycles = [long]$reports['orders-matching'].result.completedCycles
-    if ($concurrentCycles -lt 1 -or $matchingCycles -ne 10) {
+    $matchingCycles = if ($Profile -eq 'Overload') { 0 } else {
+        [long]$reports['orders-matching'].result.completedCycles
+    }
+    if ($Profile -ne 'Overload' -and ($concurrentCycles -lt 1 -or $matchingCycles -ne 10)) {
         throw 'The expected workflows did not complete.'
     }
 
@@ -170,6 +184,42 @@ try {
 
     $expectedSubmits = $concurrentCycles + 2 * $matchingCycles
     $expectedCancels = $concurrentCycles + $matchingCycles
+    $admissionMetrics = $null
+    if ($Profile -eq 'Overload') {
+        $overload = $reports['orders-overload'].result
+        $expectedSubmits = [long]$overload.acceptedSubmissions
+        $expectedCancels = [long]$overload.acceptedCancellations
+        if ($expectedSubmits -lt 1 -or $expectedSubmits -ne $expectedCancels -or
+            $expectedSubmits -ne $overload.completedCycles -or $overload.unexpected -ne 0) {
+            throw 'Overload workflows did not finish cleanly.'
+        }
+        $metricsText = (Invoke-WebRequest 'http://localhost:5181/metrics' -TimeoutSec 10).Content
+        $admissionMetrics = @(foreach ($line in ($metricsText -split "`n")) {
+            if ($line -match '^matchengine_requests_admission_rejected_total\{(?<labels>[^}]+)\}\s+(?<count>[0-9]+)\s*$') {
+                $labels = $Matches.labels
+                $count = [long]$Matches.count
+                if ($labels -notmatch 'request_type="(?<type>submit|cancel|snapshot)"') {
+                    throw 'Unexpected admission metric request type.'
+                }
+                $type = $Matches.type
+                if ($labels -notmatch 'reason="(?<reason>timeout|waiter_limit)"') {
+                    throw 'Unexpected admission metric reason.'
+                }
+                [pscustomobject]@{ RequestType = $type; Reason = $Matches.reason; Count = $count }
+            }
+        })
+        $submitRejections = [long](($admissionMetrics | Where-Object RequestType -EQ submit |
+            Measure-Object Count -Sum).Sum)
+        $cancelRejections = [long](($admissionMetrics | Where-Object RequestType -EQ cancel |
+            Measure-Object Count -Sum).Sum)
+        if ($submitRejections -ne $overload.rejectedSubmissions -or
+            $cancelRejections -ne $overload.rejectedCancellations -or $submitRejections -lt 1 -or
+            @($admissionMetrics | Where-Object RequestType -EQ snapshot).Count -ne 0) {
+            throw 'Admission metrics did not match the observed HTTP rejections.'
+        }
+        $admissionMetrics | ConvertTo-Json -Depth 4 |
+            Set-Content -LiteralPath (Join-Path $resultsDirectory 'overload-admission-metrics.json') -Encoding utf8
+    }
     $submitted = Read-SqlCount 'SELECT COUNT_BIG(*) FROM OrderCommands WHERE CommandType = 1'
     $cancelled = Read-SqlCount 'SELECT COUNT_BIG(*) FROM OrderCommands WHERE CommandType = 2'
     $savedResults = Read-SqlCount 'SELECT COUNT_BIG(*) FROM OrderCommands WHERE CommandType = 1 AND ResultJson IS NOT NULL AND IdempotencyKey IS NOT NULL'
@@ -190,6 +240,8 @@ try {
         RepositoryRevision = (git rev-parse HEAD)
         Profile = $Profile
         SqlDiagnostics = [bool]$SqlDiagnostics
+        OverloadQueueConfiguration = $overloadQueue
+        AdmissionRejections = $admissionMetrics
         Phases = $phaseResults
         ApiPort = 5181
         IsolatedDatabase = $true

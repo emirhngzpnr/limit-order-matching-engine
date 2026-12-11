@@ -645,12 +645,72 @@
       ]
     },
     {
+      "id": 11,
+      "title": "Admission rejections / second",
+      "type": "timeseries",
+      "description": "One-minute rate of overload rejections before channel admission. Reasons are timeout and waiter_limit; these attempts are excluded from processing error and throughput panels. No data can mean no rejections, not missing processing traffic.",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (request_type, reason) (rate(matchengine_requests_admission_rejected_total{job=\"$job\"}[1m]))",
+          "legendFormat": "{{request_type}} / {{reason}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "matchengine-prometheus"
+          },
+          "editorMode": "code",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
       "id": 10,
       "title": "How to read this dashboard",
       "type": "text",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 36,
         "w": 24,
         "h": 4
       },

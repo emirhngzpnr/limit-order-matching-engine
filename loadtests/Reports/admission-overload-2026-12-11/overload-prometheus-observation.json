@@ -1,0 +1,47 @@
+{
+  "Status": "success",
+  "Query": "sum by (request_type, reason) (rate(matchengine_requests_admission_rejected_total{job=\"matchengine-write-loadtest\"}[1m]))",
+  "Time": 1796981013,
+  "Result": [
+    {
+      "metric": {
+        "reason": "waiter_limit",
+        "request_type": "submit"
+      },
+      "value": [
+        1796981013,
+        "0.19431"
+      ]
+    },
+    {
+      "metric": {
+        "reason": "timeout",
+        "request_type": "submit"
+      },
+      "value": [
+        1796981013,
+        "2.97942"
+      ]
+    },
+    {
+      "metric": {
+        "reason": "timeout",
+        "request_type": "cancel"
+      },
+      "value": [
+        1796981013,
+        "1.77038"
+      ]
+    },
+    {
+      "metric": {
+        "reason": "waiter_limit",
+        "request_type": "cancel"
+      },
+      "value": [
+        1796981013,
+        "0.04318"
+      ]
+    }
+  ]
+}

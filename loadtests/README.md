@@ -68,6 +68,26 @@ This is a controlled development-machine smoke run, not a fixed-rate capacity te
 
 References: [running k6 in Docker](https://grafana.com/docs/k6/latest/get-started/running-k6/), [summary options](https://grafana.com/docs/k6/latest/using-k6/k6-options/reference/).
 
+## Controlled overload profile
+
+```powershell
+pwsh -File loadtests/Run-IsolatedWriteTest.ps1 -Profile Overload
+```
+
+This separate profile runs `orders-overload.js` with 32 constant VUs for 15 seconds and up to 30 seconds to finish in-flight workflows. It uses a fresh journal and its own API on 5181. Only this child gets deliberately small queue settings: capacity 1, maximum 2 admission waiters, admission budget 1 ms. Normal API settings remain 1,000 / 100 / 250 ms. It does not run the ordinary matching scenario and is not a measurement of production capacity.
+
+Each workflow submits a new buy of one unit at 100. Accepted buys are cancelled by their owner. A 503 must carry `Retry-After: 1` and traced ProblemDetails; the caller waits one second plus 0–100 ms jitter. Admission-rejected cancellations are retried for up to 20 seconds so accepted orders can be cleaned up. Rejected POSTs are new-demand attempts, not retry/idempotency traffic. Transport errors, unexpected statuses, incomplete cancellation or a nonempty final book fail the run. The grace period allows cancellation retries to finish; accepted-workflow counts and SQL state must still match before a run is declared successful.
+
+503 is explicitly an expected k6 response status in this profile, so `http_req_failed=0` means no *unexpected* HTTP/transport failures, not zero 503s. Separate counters report accepted and rejected POST/DELETE attempts, and the checks validate every overload response. At least one completed workflow and one rejected POST are required; otherwise the profile fails instead of claiming to have tested overload. There is no latency SLO threshold.
+
+After k6 completes, the runner checks SQL submits/cancellations/results against accepted responses, then reads the dedicated API's cumulative `/metrics` admission counters and checks submit/cancel rejection totals against k6's 503 totals exactly. It exports only bounded request-type/reason/count rows in `overload-admission-metrics.json`. It records the reduced queue settings in `write-verification.json`; command rows from rejected attempts must not appear in the journal. Cleanup remains the same guarded child/database cleanup used by the other profiles.
+
+The Grafana admission panel uses scraped rates, not these exact end-of-run counts. Scrape intervals, extrapolation, missing initial samples and short duration affect rate/increase queries. Select `matchengine-write-loadtest` and the recorded test time range. A stopped test API will no longer be a live target. Unit tests deterministically exercise both rejection reasons; a load run need not reproduce a particular reason split.
+
+This is a closed workload with backoff on a shared development machine. It validates rejection accounting and workflow cleanup under intentionally reduced limits. It does not tune the defaults, prove fairness between endpoints, determine fixed-rate maximum throughput or establish an end-to-end latency guarantee. See the [recorded overload probe](Reports/admission-overload-2026-12-11/README.md).
+
+Reference: [k6 expected-status classification](https://grafana.com/docs/k6/latest/javascript-api/k6-http/set-response-callback/).
+
 ## Optional SQL latency diagnostic
 
 To distinguish EF command elapsed time from SQL Server execution/compile/wait observations:

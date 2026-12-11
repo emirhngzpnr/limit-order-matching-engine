@@ -84,13 +84,7 @@ public class OrderCommandQueue
         {
             await foreach (var request in _channel.Reader.ReadAllAsync())
             {
-                string requestType = request switch
-                {
-                    QueuedSubmitOrder => "submit",
-                    QueuedCancelOrder => "cancel",
-                    QueuedGetSnapshot => "snapshot",
-                    _ => "unknown"
-                };
+                string requestType = GetRequestType(request);
 
                 string outcome = "error";
 
@@ -235,6 +229,7 @@ public class OrderCommandQueue
 
         if (!TryReserveAdmissionWait())
         {
+            EngineMetrics.RecordAdmissionRejected(GetRequestType(request), "waiter_limit");
             throw new QueueAdmissionLimitException();
         }
 
@@ -248,6 +243,7 @@ public class OrderCommandQueue
             }
             catch (OperationCanceledException) when (deadline.IsCancellationRequested)
             {
+                EngineMetrics.RecordAdmissionRejected(GetRequestType(request), "timeout");
                 throw new QueueAdmissionTimeoutException();
             }
         }
@@ -257,6 +253,14 @@ public class OrderCommandQueue
             Interlocked.Decrement(ref _pendingAdmissions);
         }
     }
+
+    private static string GetRequestType(QueuedOrderCommand request) => request switch
+    {
+        QueuedSubmitOrder => "submit",
+        QueuedCancelOrder => "cancel",
+        QueuedGetSnapshot => "snapshot",
+        _ => "unknown"
+    };
 
     private bool TryReserveAdmissionWait()
     {
