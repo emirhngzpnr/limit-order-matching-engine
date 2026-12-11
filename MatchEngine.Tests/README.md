@@ -55,7 +55,17 @@ The gate is always released in cleanup, including after a failed assertion. Time
 
 This validates cooperative engine draining and a clean in-process restart with real SQL persistence. It does not test SIGKILL/power loss, an OS process restart, HTTP response delivery during web-server shutdown, or cancellation after the Host shutdown deadline. A request is accepted here when its channel write completes; a caller waiting for capacity is covered separately by `Queue_WaitsWhenFullAndRejectsBlockedWriteOnCompletion`.
 
-`EngineHostedService.StopAsync` currently waits for the engine to drain without enforcing its cancellation token as a hard deadline. A permanently blocked database operation can therefore delay shutdown until that operation fails or times out. Do not describe this test as a hard real-time or unconditional lossless-shutdown guarantee.
+`EngineHostedService.StopAsync` now uses the caller's cancellation token to limit waiting, with a shared drain/cleanup task that owns context disposal. The clean-shutdown test above still validates the no-timeout case. Do not describe it as a hard real-time or unconditional lossless-shutdown guarantee.
+
+## Backpressure and shutdown wait cancellation
+
+`StopAsync_RejectsCapacityWaiterButDrainsAcceptedRequests` starts an engine with capacity 1 and blocks its first store append. A second request fills the channel; a third waits outside it. Shutdown must reject the third with `ChannelClosedException` while remaining incomplete for the first two. Releasing the append lets exactly the accepted two finish, in order. The blocking store is an in-memory test double; this test establishes admission semantics, not SQL performance or HTTP overload capacity.
+
+`StopAsync_CancelsDeadlineWaitWithoutDisposingActiveContext` uses real SQL and the first-INSERT gate. It first signals `ApplicationStopping` while one keyed sale is processing and a keyed buy is queued, verifying that readiness and new admission close even before the hosted service's `StopAsync` is called. It then cancels that method's shutdown token. The stop waiter must throw `OperationCanceledException` without completing the engine or disposing its DbContext. A later stop call must join the pending drain. Once SQL is released, both results must persist, the context must be disposed exactly once, and subsequent stop calls must reuse the completed task. A tracking context/factory verifies disposal; there are no sleeps to guess cancellation timing.
+
+The test signals token cancellation explicitly rather than waiting 30 seconds. It validates the `IHostedService` cancellation contract, not actual elapsed OS process exit, web-server shutdown ordering or HTTP response delivery. The API's configured Host timeout is a shared cooperative budget. The engine may still be processing after a stop waiter is cancelled, and the process may terminate before cleanup or all accepted work finishes. Only SQL-recorded commands can be recovered; callers with uncertain POST outcomes must retry with the same key/payload.
+
+References: [Hosted-service shutdown](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services?view=aspnetcore-10.0), [Task.WaitAsync](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.waitasync).
 
 ## Forced process termination and missing-result repair
 

@@ -13,6 +13,9 @@ public sealed class EngineHostedService : IHostedService
     private MatchEngineDbContext? _context;
     private OrderEngine? _engine;
     private Task? _monitorTask;
+    private readonly object _shutdownLock = new();
+    private Task? _shutdownTask;
+    private CancellationTokenRegistration _stoppingRegistration;
 
     private int _stopping;
 
@@ -85,6 +88,13 @@ public sealed class EngineHostedService : IHostedService
 
         _monitorTask = MonitorEngineAsync(engine);
 
+        // Close admission before Kestrel waits for its active HTTP requests to finish.
+        _stoppingRegistration = _applicationLifetime.ApplicationStopping.Register(() =>
+        {
+            Interlocked.Exchange(ref _stopping, 1);
+            _ = engine.StopAsync(); // Completion is already observed by MonitorEngineAsync.
+        });
+
         _logger.LogInformation("Motor hazır.");
     }
 
@@ -92,8 +102,35 @@ public sealed class EngineHostedService : IHostedService
     {
         Interlocked.Exchange(ref _stopping, 1);
 
-        _logger.LogInformation("Motor durduruluyor.");
+        Task shutdown;
+        lock (_shutdownLock)
+        {
+            if (_shutdownTask is null)
+            {
+                _logger.LogInformation("Motor durduruluyor.");
+                _shutdownTask = DrainAndDisposeAsync();
+                _ = ObserveShutdownFailureAsync(_shutdownTask);
+            }
+            shutdown = _shutdownTask;
+        }
 
+        try
+        {
+            // Cancel only this caller's wait, never dispose a context still in use.
+            await shutdown.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogCritical(
+                "Motorun kapanışını bekleme süresi iptal edildi. " +
+                "Kabul edilmiş işlemlerin tamamlandığı garanti edilemiyor. " +
+                "Tüketici ve context temizliği arka planda devam ediyor.");
+            throw;
+        }
+    }
+
+    private async Task DrainAndDisposeAsync()
+    {
         try
         {
             var engine = Volatile.Read(ref _engine);
@@ -105,19 +142,38 @@ public sealed class EngineHostedService : IHostedService
         }
         finally
         {
-            if (_monitorTask is not null)
+            try
             {
-                await _monitorTask;
+                if (_monitorTask is not null)
+                {
+                    await _monitorTask;
+                }
             }
-
-            if (_context is not null)
+            finally
             {
-                await _context.DisposeAsync();
-                _context = null;
+                _stoppingRegistration.Dispose();
+                var context = Interlocked.Exchange(ref _context, null);
+                if (context is not null)
+                {
+                    await context.DisposeAsync();
+                }
             }
         }
 
         _logger.LogInformation("Motor durdu.");
+    }
+
+    private async Task ObserveShutdownFailureAsync(Task shutdown)
+    {
+        try
+        {
+            await shutdown;
+        }
+        catch (Exception exception)
+        {
+            // Observe failures even if StopAsync's caller already stopped waiting.
+            _logger.LogError(exception, "Motor kapanışı veya context temizliği başarısız oldu.");
+        }
     }
 
     private async Task MonitorEngineAsync(OrderEngine engine)

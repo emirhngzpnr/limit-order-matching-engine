@@ -133,6 +133,18 @@ Invoke-RestMethod "$baseUrl/orders/$($sell.orderId)" -Method Delete
 
 Use Ctrl+C in the API terminal to request cooperative shutdown. Do not delete the database to restart the engine; preserving it is what allows replay.
 
+### Queue admission and shutdown policy
+
+The channel has 1,000 buffered slots and one consumer. When full, a caller waits for capacity rather than dropping an order. The slot limit excludes the request currently processing and callers still waiting to enter; it is not a bound on all HTTP requests or total memory. There is no separate HTTP admission deadline/rate limiter yet.
+
+The Host's `ApplicationStopping` signal marks the engine unavailable and closes the channel writer before the web server waits for active HTTP requests. Explicit hosted-service stop also initiates this closure. Requests that never entered the channel are rejected (order endpoints map the closed channel to 503); accepted requests continue in order. Acceptance into the channel is not proof of SQL persistence or completion.
+
+The API configures the Generic Host's shared shutdown budget through `EngineHost:ShutdownTimeout` in `MatchEngine.Api/appsettings.json` (default `00:00:30`, must be positive). This budget is shared with other hosted services, including web-server shutdown; it is not an extra 30 seconds reserved for the engine. `EngineHost__ShutdownTimeout` can override it through the environment.
+
+If the Host cancels its shutdown token, `EngineHostedService.StopAsync` stops waiting and logs that completion is uncertain. It does not cancel a financial command midway or dispose the owned DbContext while the consumer still uses it. One shared drain/cleanup task continues while the process remains alive; repeated stop calls join that task, and cleanup disposes the context once. This is cooperative waiting, not an OS process-kill deadline or a guarantee that every accepted request will finish before process exit. The Worker host is a separate host implementation; this API-specific configuration is not installed there.
+
+Only recorded commands can be replayed. An accepted request lost before SQL append needs a client retry. For an uncertain POST outcome, reuse the original idempotency key and payload; a new key would represent another order. Do not start another engine against the journal while the old owner is still running.
+
 ## API summary
 
 | Endpoint | Behavior |
@@ -169,12 +181,12 @@ Benchmark cycles often include reinsertion to keep book size constant; they are 
 
 The journal currently replays from the beginning. Periodic durable checkpoints, retention and bounded startup time are not implemented. The API's `OrderSnapshot` is a read model, not a durable recovery checkpoint. The SQL command journal is application-level persistence, not a custom file-based WAL implementation.
 
-Clean shutdown/restart is integration-tested. Separate-process tests also kill the engine after command append and immediately before submission-result persistence, then start a fresh process to verify repair and retry safety. These selected boundaries do not simulate power loss, a SQL Server crash, interruption during a database commit, or HTTP delivery failures. Shutdown drains accepted work without enforcing a hard cancellation deadline; a blocked SQL operation can delay it. Intermittent multi-second API delays observed in earlier load tests have not been conclusively explained or fixed.
+Clean shutdown/restart is integration-tested, including a capacity waiter rejected during shutdown and cancellation of the Host's wait while SQL is paused. Separate-process tests also kill the engine after command append and immediately before submission-result persistence, then start a fresh process to verify repair and retry safety. These selected boundaries do not simulate power loss, a SQL Server crash, interruption during a database commit, or HTTP delivery failures. The API respects the Host's cancellation token for waiting, but does not enforce a hard deadline on the engine's underlying SQL work or the OS process. Intermittent multi-second API delays observed in earlier load tests have not been conclusively explained or fixed.
 
 Potential follow-up work, outside the current documented scope:
 
 1. Extend fault coverage to uncertain commits, failure during recovery and HTTP response-loss windows.
-2. A defined shutdown deadline policy and queue-saturation behavior under controlled load.
+2. HTTP admission limits/timeouts and sustained queue-saturation measurement under controlled load.
 3. Durable checkpoints to reduce replay time, with measured recovery cost.
 4. Instrument definitions and tick-size rules before adding multiple books, accounts or risk checks.
 

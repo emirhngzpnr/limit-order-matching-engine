@@ -7,6 +7,12 @@ using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddOptions<HostOptions>()
+    .BindConfiguration("EngineHost")
+    .Validate(options => options.ShutdownTimeout > TimeSpan.Zero,
+        "EngineHost:ShutdownTimeout pozitif bir süre olmalıdır.")
+    .ValidateOnStart();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
