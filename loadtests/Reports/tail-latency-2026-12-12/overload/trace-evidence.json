@@ -1,0 +1,355 @@
+[
+  {
+    "Phase": "orders-overload",
+    "SlowResponseCount": 34,
+    "SlowResponses": [
+      {
+        "traceId": "94902e4792112ca8ba40f8d966c00576",
+        "operation": "submit",
+        "durationMs": 585.248621,
+        "status": 200,
+        "atUtc": "2026-12-12T14:02:31.821Z"
+      },
+      {
+        "traceId": "d198a8553d5b1d388f22d3eb3cb0e102",
+        "operation": "submit",
+        "durationMs": 575.645258,
+        "status": 200,
+        "atUtc": "2026-12-12T14:02:31.807Z"
+      },
+      {
+        "traceId": "f25cecefe1877922b5f5d8b84ff81edc",
+        "operation": "submit",
+        "durationMs": 120.258745,
+        "status": 200,
+        "atUtc": "2026-12-12T14:02:34.903Z"
+      }
+    ],
+    "Traces": [
+      {
+        "TraceId": "94902e4792112ca8ba40f8d966c00576",
+        "Spans": [
+          {
+            "Name": "queue.wait",
+            "SpanId": "tOj7D+4hjKI=",
+            "ParentSpanId": "ffWWGSropDw=",
+            "StartUnixNano": "1797084151288206900",
+            "DurationMs": 512.29824,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "submit"
+              }
+            }
+          },
+          {
+            "Name": "queue.process",
+            "SpanId": "AKtfQ/S2PVM=",
+            "ParentSpanId": "ffWWGSropDw=",
+            "StartUnixNano": "1797084151800515600",
+            "DurationMs": 19.703296,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "submit"
+              },
+              "queue.depth": {
+                "intValue": "0"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "POST orders",
+            "SpanId": "ffWWGSropDw=",
+            "ParentSpanId": null,
+            "StartUnixNano": "1797084151235676400",
+            "DurationMs": 585.07776,
+            "Status": {},
+            "Tags": {
+              "http.response.status_code": {
+                "intValue": "200"
+              },
+              "http.route": {
+                "stringValue": "orders"
+              }
+            }
+          },
+          {
+            "Name": "sql.find_submit",
+            "SpanId": "3zNYcy7L4EA=",
+            "ParentSpanId": "AKtfQ/S2PVM=",
+            "StartUnixNano": "1797084151800637000",
+            "DurationMs": 9.801472,
+            "Status": {},
+            "Tags": {
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "sql.append_command",
+            "SpanId": "djUTzBKeLFQ=",
+            "ParentSpanId": "AKtfQ/S2PVM=",
+            "StartUnixNano": "1797084151810560900",
+            "DurationMs": 5.126912,
+            "Status": {},
+            "Tags": {
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "sql.save_submit_result",
+            "SpanId": "ZXI35grwtX4=",
+            "ParentSpanId": "AKtfQ/S2PVM=",
+            "StartUnixNano": "1797084151816601300",
+            "DurationMs": 3.560192,
+            "Status": {},
+            "Tags": {
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "matching.submit",
+            "SpanId": "mL91vSGPuGE=",
+            "ParentSpanId": "AKtfQ/S2PVM=",
+            "StartUnixNano": "1797084151815750600",
+            "DurationMs": 0.773888,
+            "Status": {},
+            "Tags": {
+              "trades.count": {
+                "intValue": "0"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "TraceId": "d198a8553d5b1d388f22d3eb3cb0e102",
+        "Spans": [
+          {
+            "Name": "queue.wait",
+            "SpanId": "6AZlfn6sr/o=",
+            "ParentSpanId": "lOJj//lWhMc=",
+            "StartUnixNano": "1797084151288189600",
+            "DurationMs": 4.182528,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "submit"
+              }
+            }
+          },
+          {
+            "Name": "queue.process",
+            "SpanId": "wvrgXr6HcSA=",
+            "ParentSpanId": "lOJj//lWhMc=",
+            "StartUnixNano": "1797084151292385300",
+            "DurationMs": 507.967232,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "submit"
+              },
+              "queue.depth": {
+                "intValue": "1"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "POST orders",
+            "SpanId": "lOJj//lWhMc=",
+            "ParentSpanId": null,
+            "StartUnixNano": "1797084151232432800",
+            "DurationMs": 574.823936,
+            "Status": {},
+            "Tags": {
+              "http.response.status_code": {
+                "intValue": "200"
+              },
+              "http.route": {
+                "stringValue": "orders"
+              }
+            }
+          },
+          {
+            "Name": "sql.find_submit",
+            "SpanId": "OVq2sjXzHIQ=",
+            "ParentSpanId": "wvrgXr6HcSA=",
+            "StartUnixNano": "1797084151298150600",
+            "DurationMs": 58.546432,
+            "Status": {},
+            "Tags": {
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "sql.append_command",
+            "SpanId": "PC7Bxy5lRkA=",
+            "ParentSpanId": "wvrgXr6HcSA=",
+            "StartUnixNano": "1797084151362694600",
+            "DurationMs": 338.156032,
+            "Status": {},
+            "Tags": {
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "sql.save_submit_result",
+            "SpanId": "IxFu9h4woZM=",
+            "ParentSpanId": "wvrgXr6HcSA=",
+            "StartUnixNano": "1797084151708663800",
+            "DurationMs": 90.670592,
+            "Status": {},
+            "Tags": {
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "matching.submit",
+            "SpanId": "iKnQ3fFVlSM=",
+            "ParentSpanId": "wvrgXr6HcSA=",
+            "StartUnixNano": "1797084151701837200",
+            "DurationMs": 4.581888,
+            "Status": {},
+            "Tags": {
+              "trades.count": {
+                "intValue": "0"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "TraceId": "f25cecefe1877922b5f5d8b84ff81edc",
+        "Spans": [
+          {
+            "Name": "queue.wait",
+            "SpanId": "OQ11KjY4CcE=",
+            "ParentSpanId": "T4/O2NGRKbc=",
+            "StartUnixNano": "1797084154784516200",
+            "DurationMs": 113.832192,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "submit"
+              }
+            }
+          },
+          {
+            "Name": "queue.process",
+            "SpanId": "1FAwk04L6Ao=",
+            "ParentSpanId": "T4/O2NGRKbc=",
+            "StartUnixNano": "1797084154898352700",
+            "DurationMs": 4.141312,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "submit"
+              },
+              "queue.depth": {
+                "intValue": "0"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "sql.find_submit",
+            "SpanId": "jQAWOpWhxSk=",
+            "ParentSpanId": "1FAwk04L6Ao=",
+            "StartUnixNano": "1797084154898365200",
+            "DurationMs": 0.95104,
+            "Status": {},
+            "Tags": {
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "sql.append_command",
+            "SpanId": "3CrTspkn/uM=",
+            "ParentSpanId": "1FAwk04L6Ao=",
+            "StartUnixNano": "1797084154899330400",
+            "DurationMs": 1.264384,
+            "Status": {},
+            "Tags": {
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "sql.save_submit_result",
+            "SpanId": "vtojtrYn5XA=",
+            "ParentSpanId": "1FAwk04L6Ao=",
+            "StartUnixNano": "1797084154900647400",
+            "DurationMs": 1.814272,
+            "Status": {},
+            "Tags": {
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "matching.submit",
+            "SpanId": "bWd9fsITUwg=",
+            "ParentSpanId": "1FAwk04L6Ao=",
+            "StartUnixNano": "1797084154900613100",
+            "DurationMs": 0.026624,
+            "Status": {},
+            "Tags": {
+              "trades.count": {
+                "intValue": "0"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "POST orders",
+            "SpanId": "T4/O2NGRKbc=",
+            "ParentSpanId": null,
+            "StartUnixNano": "1797084154784154400",
+            "DurationMs": 118.594304,
+            "Status": {},
+            "Tags": {
+              "http.response.status_code": {
+                "intValue": "200"
+              },
+              "http.route": {
+                "stringValue": "orders"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

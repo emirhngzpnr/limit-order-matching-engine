@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { sleep } from 'k6';
 import { Counter } from 'k6/metrics';
-import { baseUrl, runId, assertThat, setupIsolated, requireEmptyBook } from './orders-common.js';
+import { baseUrl, runId, captureTrace, assertThat, setupIsolated, requireEmptyBook } from './orders-common.js';
 
 // 503 is expected overload, but still counted and its response contract checked below.
 http.setResponseCallback(http.expectedStatuses(200, 204, 503));
@@ -54,6 +54,7 @@ export default function () {
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
     timeout: '10s', redirects: 0, tags: { name: 'POST /orders' },
   });
+  captureTrace(response, 'submit');
   attempts.add(1);
   if (response.status === 503) {
     submitRejected.add(1);
@@ -74,6 +75,7 @@ export default function () {
     const cancellation = http.del(`${baseUrl}/orders/${order.orderId}`, null, {
       timeout: '10s', redirects: 0, tags: { name: 'DELETE /orders/:orderId' },
     });
+    captureTrace(cancellation, 'cancel');
     attempts.add(1);
     if (cancellation.status === 503) {
       cancelRejected.add(1);

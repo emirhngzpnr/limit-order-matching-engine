@@ -1,9 +1,12 @@
 #Requires -Version 7.0
 
 param(
-    [ValidateSet('Smoke', 'Compare', 'Overload')]
+    [ValidateSet('Smoke', 'Compare', 'Overload', 'Snapshot')]
     [string] $Profile = 'Smoke',
-    [switch] $SqlDiagnostics
+    [switch] $SqlDiagnostics,
+    [switch] $CaptureTelemetry,
+    [ValidateRange(0, 1)]
+    [double] $TraceSamplingRatio = 1
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,6 +106,13 @@ try {
         $startInfo.Environment['Logging__Console__FormatterOptions__UseUtcTimestamp'] = 'true'
     }
 
+    if ($CaptureTelemetry) {
+        . (Join-Path $PSScriptRoot 'TelemetryDiagnostics.ps1')
+        Invoke-RestMethod 'http://localhost:3200/ready' | Out-Null
+        Invoke-RestMethod 'http://localhost:9090/-/ready' | Out-Null
+        $startInfo.Environment['Tracing__OtlpEndpoint'] = 'http://localhost:4318/v1/traces'
+        $startInfo.Environment['Tracing__SamplingRatio'] = $TraceSamplingRatio.ToString([Globalization.CultureInfo]::InvariantCulture)
+    }
     $apiProcess = [System.Diagnostics.Process]::new()
     $apiProcess.StartInfo = $startInfo
     if (-not $apiProcess.Start()) { throw 'Could not start the isolated API.' }
@@ -132,27 +142,35 @@ try {
         $phasePlan = @(@{ Script = 'orders-overload'; Key = 'orders-overload'; VirtualUsers = 32 })
     }
 
+    if ($Profile -eq 'Snapshot') {
+        $phasePlan = @(@{ Script = 'snapshot-smoke'; Key = 'snapshot'; VirtualUsers = 5 })
+    }
+    if ($CaptureTelemetry) { Start-Sleep -Seconds 10 }
     $reports = @{}
     foreach ($phase in $phasePlan) {
+        $phase.StartedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
         $scenario = $phase.Script
         Write-Output "Running $($phase.Key) against the isolated API."
         & docker compose -f loadtests/compose.yaml run --rm `
             -e BASE_URL=http://host.docker.internal:5181 `
+            -e "CAPTURE_TELEMETRY=$CaptureTelemetry" `
             -e "WRITE_TEST_RUN_ID=$runId" `
             -e "CONCURRENT_VUS=$($phase.VirtualUsers)" `
             -e "OVERLOAD_TEST=$($Profile -eq 'Overload')" `
-            k6 run "/scripts/$scenario.js"
+            k6 run "/scripts/$scenario.js" 2>&1 | Tee-Object -FilePath (Join-Path $resultsDirectory "$($phase.Key)-k6.log")
         if ($LASTEXITCODE -ne 0) { throw "The $scenario scenario failed." }
 
-        $report = Get-Content -Raw -LiteralPath (Join-Path $resultsDirectory "$scenario-summary.json") |
-            ConvertFrom-Json
-        if ($report.runId -ne $runId) { throw 'The report does not belong to this run.' }
+        $summaryFileName = if ($Profile -eq 'Snapshot') { 'snapshot-summary.json' } else { "$scenario-summary.json" }
+        $report = Get-Content -Raw -LiteralPath (Join-Path $resultsDirectory $summaryFileName) |
+            ConvertFrom-Json -DateKind String
+        if ([DateTimeOffset]$report.generatedAtUtc -lt [DateTimeOffset]$phase.StartedAtUtc) { throw 'The report predates this phase.' }
+        if ($Profile -ne 'Snapshot' -and $report.runId -ne $runId) { throw 'The report does not belong to this run.' }
         if ($report.configuration.virtualUsers -ne $phase.VirtualUsers) {
             throw 'The reported user count did not match the phase.'
         }
         $reports[$phase.Key] = $report
-        if ($phase.Key -ne $scenario) {
-            Copy-Item -LiteralPath (Join-Path $resultsDirectory "$scenario-summary.json") `
+        if ($phase.Key -ne $scenario -and $Profile -ne 'Snapshot') {
+            Copy-Item -LiteralPath (Join-Path $resultsDirectory $summaryFileName) `
                 -Destination (Join-Path $resultsDirectory "$($phase.Key)-summary.json")
         }
     }
@@ -162,6 +180,7 @@ try {
         [pscustomobject][ordered]@{
             Name = $_.Key
             VirtualUsers = $_.VirtualUsers
+            StartedAtUtc = $_.StartedAtUtc
             CompletedAtUtc = $phaseReport.generatedAtUtc
             CompletedCycles = $phaseReport.result.completedCycles
             CommandRequests = $phaseReport.result.commandRequests
@@ -170,10 +189,10 @@ try {
     })
     $concurrentCycles = [long](($phaseResults | Where-Object Name -Like 'orders-concurrent-*' |
         Measure-Object -Property CompletedCycles -Sum).Sum)
-    $matchingCycles = if ($Profile -eq 'Overload') { 0 } else {
+    $matchingCycles = if ($Profile -in @('Overload', 'Snapshot')) { 0 } else {
         [long]$reports['orders-matching'].result.completedCycles
     }
-    if ($Profile -ne 'Overload' -and ($concurrentCycles -lt 1 -or $matchingCycles -ne 10)) {
+    if ($Profile -notin @('Overload', 'Snapshot') -and ($concurrentCycles -lt 1 -or $matchingCycles -ne 10)) {
         throw 'The expected workflows did not complete.'
     }
 
@@ -233,13 +252,19 @@ try {
             (Join-Path $resultsDirectory 'sql-diagnostics.json')
     }
 
+    if ($CaptureTelemetry) {
+        Start-Sleep -Seconds 8
+        Export-TailTelemetry $phaseResults $resultsDirectory $TraceSamplingRatio
+    }
     $verification = [ordered]@{
         RunId = $runId
         StartedAtUtc = $startedAtUtc
         CompletedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
         RepositoryRevision = (git rev-parse HEAD)
+        WorkingTreeDirty = [bool](git status --porcelain)
         Profile = $Profile
         SqlDiagnostics = [bool]$SqlDiagnostics
+        CaptureTelemetry = [bool]$CaptureTelemetry
         OverloadQueueConfiguration = $overloadQueue
         AdmissionRejections = $admissionMetrics
         Phases = $phaseResults
@@ -259,6 +284,15 @@ try {
 catch {
     $failure = $_.Exception
     $_ | Out-String | Set-Content -LiteralPath (Join-Path $resultsDirectory 'write-failure.log')
+    if ($CaptureTelemetry -and $null -ne $apiProcess -and -not $apiProcess.HasExited) {
+        try {
+            $failedPhases = @($phasePlan | Where-Object { $_.StartedAtUtc } | ForEach-Object {
+                @{ Name = $_.Key; StartedAtUtc = $_.StartedAtUtc
+                   CompletedAtUtc = if ($reports.ContainsKey($_.Key)) { $reports[$_.Key].generatedAtUtc } else { [DateTimeOffset]::UtcNow.ToString('o') } }
+            })
+            Export-TailTelemetry $failedPhases $resultsDirectory $TraceSamplingRatio
+        } catch { Write-Warning 'Post-failure telemetry capture was incomplete; ignored logs retain the original failure.' }
+    }
 }
 finally {
     try {

@@ -3,6 +3,11 @@
     public class OrderBook
     {
         public const int MaxSnapshotOrdersPerSide = 100;
+        private int _buyOrderCount;
+        private int _sellOrderCount;
+
+        // Read only on the single consumer; scrape callbacks use separately published values.
+        public OrderBookCounts GetCounts() => new(_buyOrderCount, _sellOrderCount, _buyLevels.Count, _sellLevels.Count);
 
         // Alış fiyatları: yüksekten düşüğe.
         private readonly SortedDictionary<int, PriceLevel> _buyLevels =
@@ -242,6 +247,8 @@
             var node = level.Orders.AddLast(resting);
 
             _ordersById.Add(resting.Order.Id, node);
+            if (resting.Order.Side == OrderSide.Buy) _buyOrderCount++;
+            else _sellOrderCount++;
         }
 
         private void RemoveRestingOrder(
@@ -257,6 +264,8 @@
 
             level.Orders.Remove(node);
             _ordersById.Remove(resting.Order.Id);
+            if (resting.Order.Side == OrderSide.Buy) _buyOrderCount--;
+            else _sellOrderCount--;
 
             if (level.Orders.Count == 0)
             {

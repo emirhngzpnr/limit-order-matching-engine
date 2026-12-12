@@ -4,6 +4,8 @@ namespace MatchEngine.Runtime.Queuing;
 
 internal abstract record QueuedOrderCommand
 {
+    public ActivityContext ParentContext { get; } = Activity.Current?.Context ?? default;
+    public DateTimeOffset CreatedAtUtc { get; } = DateTimeOffset.UtcNow;
     public long CreatedAtTimestamp { get; } =
         Stopwatch.GetTimestamp();
 }

@@ -1,6 +1,15 @@
 name: matchengine-monitoring
 
 services:
+  tempo:
+    image: grafana/tempo:3.1.2
+    command: ["-config.file=/etc/tempo.yaml"]
+    ports:
+      - "127.0.0.1:3200:3200"
+      - "127.0.0.1:4318:4318"
+    volumes:
+      - ./monitoring/tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
   prometheus:
     image: prom/prometheus:v3.13.7
     ports:
@@ -36,5 +45,6 @@ secrets:
     file: ./.secrets/grafana_admin_password
 
 volumes:
+  tempo-data:
   prometheus-data:
   grafana-data:

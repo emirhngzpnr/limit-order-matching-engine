@@ -1,0 +1,48 @@
+{
+  "Commands": [
+    {
+      "Operation": "checkpoint_insert",
+      "Count": 7,
+      "MeanMs": 4.428571428571429,
+      "MaxMs": 8.0,
+      "OverOneSecond": 0
+    },
+    {
+      "Operation": "command_insert",
+      "Count": 7600,
+      "MeanMs": 1.458157894736842,
+      "MaxMs": 260.0,
+      "OverOneSecond": 0
+    },
+    {
+      "Operation": "key_lookup",
+      "Count": 3805,
+      "MeanMs": 2.9892247043363995,
+      "MaxMs": 6174.0,
+      "OverOneSecond": 1
+    },
+    {
+      "Operation": "other_command_read",
+      "Count": 16,
+      "MeanMs": 14.0625,
+      "MaxMs": 61.0,
+      "OverOneSecond": 0
+    },
+    {
+      "Operation": "result_update",
+      "Count": 3805,
+      "MeanMs": 2.5986859395532194,
+      "MaxMs": 157.0,
+      "OverOneSecond": 0
+    }
+  ],
+  "SlowCommands": [
+    {
+      "Operation": "key_lookup",
+      "DurationMs": 6174.0,
+      "Timestamp": "2026-12-12T16:54:19.1459671+03:00"
+    }
+  ],
+  "SqlTextOrParametersExported": false,
+  "Notes": "Rounded EF client command elapsed milliseconds, including server/network/scheduling time; not SQL Server execution time. Only successful CommandExecuted events are summarized; no command text or parameters are exported."
+}

@@ -125,3 +125,13 @@ dotnet test MatchEngine.Tests -c Release --filter "FullyQualifiedName~EngineCras
 ```
 
 These tests exercise OS process termination and a fresh process using the same SQL journal. SQL Server stays running throughout. They do not prove durability under power loss or server/storage failure, do not interrupt an in-flight commit, and do not test HTTP response delivery. The earlier `RestoreAsync_RepairsMissingResultAndMakesRetrySafe` test remains useful for targeted recovery behavior without spawning processes.
+
+## Observability behavior
+
+`ObservabilityTests` uses a blocked fake store to assert buffered depth, pending admissions, published
+order/level counts, shutdown cleanup and independent parent contexts across the channel. It also verifies
+URL sanitization. `CheckpointRecoveryMetricsTests` covers full checkpoint timing on success/failure while
+preserving fail-stop behavior. The SQL-backed `OrdersApiTests` verify the native runtime/queue Prometheus
+export before any orders and an HTTP traceparent propagated through queue, matching and SQL stage spans.
+The existing randomized invariant runner checks published order and price-level counts after every command.
+These tests use the existing xUnit infrastructure; no new testing dependency is required.

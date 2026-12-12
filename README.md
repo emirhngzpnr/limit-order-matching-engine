@@ -203,3 +203,6 @@ Potential follow-up work, outside the current documented scope:
 4. Instrument definitions and tick-size rules before adding multiple books, accounts or risk checks.
 
 Those items require their own requirements and tests. Multi-writer matching, replication/failover, balances, settlement, market orders and production deployment are not implemented. Exclusive SQL journal ownership prevents concurrent cooperating owners; it does not provide automatic failover.
+
+Observability: [metric inventory](docs/observability-inventory.md),
+[tail-latency diagnostic workflow](docs/tail-latency-diagnostics.md).

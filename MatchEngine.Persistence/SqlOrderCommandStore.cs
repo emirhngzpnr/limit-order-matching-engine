@@ -31,7 +31,7 @@ namespace MatchEngine.Persistence
                 throw new InvalidOperationException("SQL engine ownership was not acquired.");
             _ownership.EnsureOwned();
         }
-        
+
         public Task AppendAsync(OrderCommand command) => AppendSequencedAsync(command);
 
         public async Task<long> AppendSequencedAsync(OrderCommand command)
@@ -58,6 +58,7 @@ namespace MatchEngine.Persistence
 
             string outcome = "error";
             long startedAt = Stopwatch.GetTimestamp();
+            using var activity = PersistenceMetrics.Activities.StartActivity("sql.append_command");
 
             try
             {
@@ -72,6 +73,7 @@ namespace MatchEngine.Persistence
             finally
             {
                 var duration = Stopwatch.GetElapsedTime(startedAt);
+                PersistenceMetrics.CompleteActivity(activity, outcome);
 
                 PersistenceMetrics.RecordOperation(
                     operation: "append_command",
@@ -99,6 +101,7 @@ namespace MatchEngine.Persistence
             if (_context.Database.CurrentTransaction is not null)
                 throw new InvalidOperationException("Checkpoint writes cannot use a caller-owned transaction.");
             var started = Stopwatch.GetTimestamp();
+            using var activity = PersistenceMetrics.Activities.StartActivity("sql.save_checkpoint");
             var outcome = "error";
             try
             {
@@ -113,7 +116,11 @@ namespace MatchEngine.Persistence
                 _context.Entry(entity).State = EntityState.Detached;
                 outcome = "success";
             }
-            finally { PersistenceMetrics.RecordOperation("save_checkpoint", outcome, Stopwatch.GetElapsedTime(started)); }
+            finally
+            {
+                PersistenceMetrics.CompleteActivity(activity, outcome);
+                PersistenceMetrics.RecordOperation("save_checkpoint", outcome, Stopwatch.GetElapsedTime(started));
+            }
         }
 
         public async Task<IReadOnlyList<StoredOrderBookCheckpoint>> ReadCheckpointBatchAsync(long beforeId, int batchSize)
@@ -143,22 +150,31 @@ namespace MatchEngine.Persistence
                     nameof(batchSize));
             }
 
-            var entities = await _context.OrderCommands
-                .AsNoTracking()
-                .Where(entity =>
-                        entity.SequenceNumber > afterSequenceNumber)
-                .OrderBy(entity => entity.SequenceNumber)
-                .Take(batchSize)
-                .ToListAsync();
+            using var activity = PersistenceMetrics.Activities.StartActivity("sql.read_batch");
+            try
+            {
+                var entities = await _context.OrderCommands
+                    .AsNoTracking()
+                    .Where(entity =>
+                            entity.SequenceNumber > afterSequenceNumber)
+                    .OrderBy(entity => entity.SequenceNumber)
+                    .Take(batchSize)
+                    .ToListAsync();
 
-            return entities
-                .Select(entity => new StoredOrderCommand(
-                    entity.SequenceNumber,
-                    OrderCommandMapper.ToCommand(entity),
-                    entity.ResultJson is null
-                        ? null
-                        : SubmitOrderResultSerializer.Deserialize(entity.ResultJson)))
-                .ToArray();
+                return entities
+                    .Select(entity => new StoredOrderCommand(
+                        entity.SequenceNumber,
+                        OrderCommandMapper.ToCommand(entity),
+                        entity.ResultJson is null
+                            ? null
+                            : SubmitOrderResultSerializer.Deserialize(entity.ResultJson)))
+                    .ToArray();
+            }
+            catch
+            {
+                activity?.SetStatus(ActivityStatusCode.Error);
+                throw;
+            }
 
         }
 
@@ -175,6 +191,7 @@ namespace MatchEngine.Persistence
 
             string outcome = "error";
             long startedAt = Stopwatch.GetTimestamp();
+            using var activity = PersistenceMetrics.Activities.StartActivity("sql.find_submit");
             try
             {
                 var entity = await _context.OrderCommands
@@ -194,6 +211,7 @@ namespace MatchEngine.Persistence
             {
                 PersistenceMetrics.RecordOperation(
                     "find_submit", outcome, Stopwatch.GetElapsedTime(startedAt));
+                PersistenceMetrics.CompleteActivity(activity, outcome);
             }
         }
 
@@ -220,6 +238,7 @@ namespace MatchEngine.Persistence
 
             string outcome = "error";
             long startedAt = Stopwatch.GetTimestamp();
+            using var activity = PersistenceMetrics.Activities.StartActivity("sql.save_submit_result");
             try
             {
                 var json = SubmitOrderResultSerializer.Serialize(result);
@@ -250,6 +269,7 @@ namespace MatchEngine.Persistence
             {
                 PersistenceMetrics.RecordOperation(
                     "save_submit_result", outcome, Stopwatch.GetElapsedTime(startedAt));
+                PersistenceMetrics.CompleteActivity(activity, outcome);
             }
         }
 
@@ -267,6 +287,7 @@ namespace MatchEngine.Persistence
 
             string outcome = "error";
             long startedAt = Stopwatch.GetTimestamp();
+            using var activity = PersistenceMetrics.Activities.StartActivity("sql.find_submit_result");
             try
             {
                 var entity = await _context.OrderCommands
@@ -296,6 +317,7 @@ namespace MatchEngine.Persistence
             {
                 PersistenceMetrics.RecordOperation(
                     "find_submit_result", outcome, Stopwatch.GetElapsedTime(startedAt));
+                PersistenceMetrics.CompleteActivity(activity, outcome);
             }
         }
     }

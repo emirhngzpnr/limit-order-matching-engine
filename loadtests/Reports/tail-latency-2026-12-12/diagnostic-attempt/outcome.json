@@ -1,0 +1,21 @@
+{
+  "WorkloadPassed": true,
+  "JournalCountsVerified": false,
+  "RunnerSucceeded": false,
+  "Reason": "After all k6 workflows passed and the HTTP book was empty, a post-load SELECT COUNT_BIG verification exceeded its existing SQL client timeout. Query Store export was therefore not reached.",
+  "DatabaseRemoved": true,
+  "CleanupEvidence": "Runner EF cleanup log reports successful deletion of its generated database.",
+  "ServerQueryStoreEvidenceAvailable": false,
+  "EfCommandEvidenceAvailable": true,
+  "ResourceObservation": {
+    "Timing": "Post-load diagnostic observations, not an exact sample inside the slow request.",
+    "SqlProcessPhysicalMemoryLow": true,
+    "SqlProcessVirtualMemoryLow": false,
+    "SqlPhysicalMemoryInUseKiB": 207540,
+    "HostPhysicalMemoryKiB": 16591532,
+    "HostAvailableMemoryKiB": 1136536,
+    "DiagnosticSelectWait": "SLEEP_BPOOL_STEAL",
+    "DiagnosticSelectElapsedMs": 21121,
+    "Limitations": "The wait was sampled on a diagnostic SELECT, not established for the matching lookup. Memory pressure is a hypothesis for the server-side cause, not proven request-level causation. No SQL memory settings were changed."
+  }
+}

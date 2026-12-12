@@ -105,3 +105,10 @@ Query Store is an aggregate diagnostic source, not an exact command journal. Cou
 Query capture and command logging add overhead and change the experiment. Keep diagnostic results separate from ordinary performance baselines. A run without a long pause does not resolve an intermittent latency issue. Do not change indexes, statistics settings or timeouts solely because a previous run was slow.
 
 References: [Query Store data collection](https://learn.microsoft.com/en-us/sql/relational-databases/performance/how-query-store-collects-data?view=sql-server-ver16), [Query Store monitoring](https://learn.microsoft.com/en-us/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store?view=sql-server-ver16), [EF Core logging](https://learn.microsoft.com/en-us/ef/core/logging-events-diagnostics/simple-logging).
+
+## Tail latency and tracing
+
+See [the observability inventory](../docs/observability-inventory.md) and
+[diagnostic workflow](../docs/tail-latency-diagnostics.md). `-CaptureTelemetry` adds optional phase-correlated
+Prometheus/Tempo evidence without changing the existing workload settings. `-TraceSamplingRatio 0` is the
+metrics-only control. `-Profile Snapshot` repeats the existing read workload against the isolated database.

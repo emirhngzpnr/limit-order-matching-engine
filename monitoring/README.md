@@ -79,3 +79,11 @@ The images use pinned version tags. Review release notes and update deliberately
 - [Prometheus container installation](https://prometheus.io/docs/prometheus/latest/installation/)
 - [Grafana dashboard provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/)
 - [Prometheus histogram quantiles](https://prometheus.io/docs/prometheus/latest/querying/functions/#histogram_quantile)
+
+## Tracing and runtime signals
+
+Tempo runs on host loopback ports 3200 (query API) and 4318 (OTLP/HTTP). It uses a persistent local volume;
+no SQL or Grafana credentials are passed to it. Enable API tracing explicitly as described in
+[tail-latency diagnostics](../docs/tail-latency-diagnostics.md). The dashboard now includes channel depth,
+admission waiters, active orders/levels, pure matching time, checkpoint/recovery, native runtime GC,
+allocation, heap and thread-pool data. The Tempo data source is provisioned alongside Prometheus.

@@ -5,9 +5,25 @@ namespace MatchEngine.Runtime.Diagnostics;
 
 internal static class EngineMetrics
 {
+    // Register instruments at queue construction, even before the first request.
+    static EngineMetrics() { }
+
     internal const string MeterName = "MatchEngine.Runtime";
 
     private static readonly Meter Meter = new(MeterName);
+    internal static readonly ActivitySource Activities = new(MeterName);
+    private static readonly ObservableGauge<long> QueueDepth = Meter.CreateObservableGauge(
+        "matchengine.queue.depth", () => EngineGaugeState.Observe("depth"), "{request}", "Buffered requests, excluding the active request and admission waiters.");
+    private static readonly ObservableGauge<long> PendingAdmissions = Meter.CreateObservableGauge(
+        "matchengine.queue.pending_admissions", () => EngineGaugeState.Observe("pending"), "{request}", "Callers waiting for channel admission.");
+    private static readonly ObservableGauge<long> QueueCapacity = Meter.CreateObservableGauge(
+        "matchengine.queue.capacity", () => EngineGaugeState.Observe("capacity"), "{request}");
+    private static readonly ObservableGauge<long> ActiveOrders = Meter.CreateObservableGauge(
+        "matchengine.book.active_orders", () => EngineGaugeState.ObserveSides(false), "{order}");
+    private static readonly ObservableGauge<long> ActiveLevels = Meter.CreateObservableGauge(
+        "matchengine.book.active_price_levels", () => EngineGaugeState.ObserveSides(true), "{level}");
+    internal static EngineGaugeState RegisterQueue(Func<int> depth, Func<int> pending, int capacity) =>
+        EngineGaugeState.Register(depth, pending, capacity);
 
     private static readonly Counter<long> ProcessedRequests =
         Meter.CreateCounter<long>(

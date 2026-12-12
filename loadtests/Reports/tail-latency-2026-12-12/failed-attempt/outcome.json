@@ -1,0 +1,9 @@
+{
+  "WorkloadPassed": false,
+  "JournalCountsVerified": false,
+  "Reason": "20-VU HTTP timeouts and failed final snapshot; no following matching phase was run.",
+  "RunId": "598649e17a184e87b44f7ea14596f596",
+  "TelemetryRecoveredPostRun": true,
+  "PhaseTimesApproximate": true,
+  "Notes": "Post-run capture windows reconstructed from logs. Timeout requests may not have a completed/exported server span. Earlier phase-specific 20-VU file was stale and was excluded."
+}

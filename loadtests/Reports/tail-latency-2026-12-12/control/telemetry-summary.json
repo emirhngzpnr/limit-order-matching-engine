@@ -1,0 +1,303 @@
+{
+  "SamplingRatio": 0.0,
+  "ScrapeIntervalSeconds": 5,
+  "Phases": [
+    {
+      "Phase": "orders-concurrent-vus5",
+      "StartUnix": 1797083965,
+      "EndUnix": 1797083996,
+      "SampledQueuePeak": 0.0,
+      "QueueCapacity": 1000.0,
+      "SampledPendingPeak": 0.0,
+      "SampledThreadPoolPeak": 0.0,
+      "SampledHeapPeakBytes": 13912720.0,
+      "SampledAllocationBytesPerSecond": 2302119.466666667,
+      "SampledGcPauseDeltaSeconds": 0.016606000000000003,
+      "SampledGcCollectionsDelta": {
+        "gen0": 2.0,
+        "gen1": 0.0,
+        "gen2": 0.0
+      },
+      "DurationRecordCounts": {
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"append_command\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "append_command",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 1242.0,
+          "CountIncreaseBetweenSamples": 1112.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"find_submit\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "find_submit",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 621.0,
+          "CountIncreaseBetweenSamples": 556.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"save_checkpoint\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "save_checkpoint",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 1.0,
+          "CountIncreaseBetweenSamples": 0.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"save_submit_result\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "save_submit_result",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 621.0,
+          "CountIncreaseBetweenSamples": 556.0
+        },
+        "matchengine_matching_duration_seconds{\"outcome\": \"success\", \"side\": \"buy\"}": {
+          "Tags": {
+            "outcome": "success",
+            "side": "buy"
+          },
+          "ObservedCountAtLastSample": 621.0,
+          "CountIncreaseBetweenSamples": 556.0
+        },
+        "matchengine_checkpoint_duration_seconds{\"outcome\": \"success\"}": {
+          "Tags": {
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 1.0,
+          "CountIncreaseBetweenSamples": 0.0
+        },
+        "matchengine_recovery_duration_seconds{\"mode\": \"full\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "mode": "full",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 1.0,
+          "CountIncreaseBetweenSamples": 0.0
+        }
+      }
+    },
+    {
+      "Phase": "orders-concurrent-vus10",
+      "StartUnix": 1797083997,
+      "EndUnix": 1797084028,
+      "SampledQueuePeak": 0.0,
+      "QueueCapacity": 1000.0,
+      "SampledPendingPeak": 0.0,
+      "SampledThreadPoolPeak": 0.0,
+      "SampledHeapPeakBytes": 13912720.0,
+      "SampledAllocationBytesPerSecond": 4462393.6,
+      "SampledGcPauseDeltaSeconds": 0.033351000000000006,
+      "SampledGcCollectionsDelta": {
+        "gen0": 8.0,
+        "gen1": 0.0,
+        "gen2": 1.0
+      },
+      "DurationRecordCounts": {
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"append_command\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "append_command",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 3804.0,
+          "CountIncreaseBetweenSamples": 2562.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"find_submit\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "find_submit",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 1902.0,
+          "CountIncreaseBetweenSamples": 1281.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"save_checkpoint\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "save_checkpoint",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 3.0,
+          "CountIncreaseBetweenSamples": 2.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"save_submit_result\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "save_submit_result",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 1902.0,
+          "CountIncreaseBetweenSamples": 1281.0
+        },
+        "matchengine_matching_duration_seconds{\"outcome\": \"success\", \"side\": \"buy\"}": {
+          "Tags": {
+            "outcome": "success",
+            "side": "buy"
+          },
+          "ObservedCountAtLastSample": 1902.0,
+          "CountIncreaseBetweenSamples": 1281.0
+        },
+        "matchengine_checkpoint_duration_seconds{\"outcome\": \"success\"}": {
+          "Tags": {
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 3.0,
+          "CountIncreaseBetweenSamples": 2.0
+        },
+        "matchengine_recovery_duration_seconds{\"mode\": \"full\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "mode": "full",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 1.0,
+          "CountIncreaseBetweenSamples": 0.0
+        }
+      }
+    },
+    {
+      "Phase": "orders-concurrent-vus20",
+      "StartUnix": 1797084030,
+      "EndUnix": 1797084061,
+      "SampledQueuePeak": 19.0,
+      "QueueCapacity": 1000.0,
+      "SampledPendingPeak": 0.0,
+      "SampledThreadPoolPeak": 0.0,
+      "SampledHeapPeakBytes": 13847248.0,
+      "SampledAllocationBytesPerSecond": 7890775.466666667,
+      "SampledGcPauseDeltaSeconds": 0.08336899999999998,
+      "SampledGcCollectionsDelta": {
+        "gen0": 75.0,
+        "gen1": 0.0,
+        "gen2": 0.0
+      },
+      "DurationRecordCounts": {
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"append_command\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "append_command",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 8680.0,
+          "CountIncreaseBetweenSamples": 4536.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"find_submit\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "find_submit",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 4340.0,
+          "CountIncreaseBetweenSamples": 2268.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"save_checkpoint\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "save_checkpoint",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 8.0,
+          "CountIncreaseBetweenSamples": 4.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"save_submit_result\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "save_submit_result",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 4340.0,
+          "CountIncreaseBetweenSamples": 2268.0
+        },
+        "matchengine_matching_duration_seconds{\"outcome\": \"success\", \"side\": \"buy\"}": {
+          "Tags": {
+            "outcome": "success",
+            "side": "buy"
+          },
+          "ObservedCountAtLastSample": 4340.0,
+          "CountIncreaseBetweenSamples": 2268.0
+        },
+        "matchengine_checkpoint_duration_seconds{\"outcome\": \"success\"}": {
+          "Tags": {
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 8.0,
+          "CountIncreaseBetweenSamples": 4.0
+        },
+        "matchengine_recovery_duration_seconds{\"mode\": \"full\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "mode": "full",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 1.0,
+          "CountIncreaseBetweenSamples": 0.0
+        }
+      }
+    },
+    {
+      "Phase": "orders-matching",
+      "StartUnix": 1797084062,
+      "EndUnix": 1797084064,
+      "SampledQueuePeak": 0.0,
+      "QueueCapacity": 1000.0,
+      "SampledPendingPeak": 0.0,
+      "SampledThreadPoolPeak": 0.0,
+      "SampledHeapPeakBytes": 13847248.0,
+      "SampledAllocationBytesPerSecond": null,
+      "SampledGcPauseDeltaSeconds": 0.0,
+      "SampledGcCollectionsDelta": {
+        "gen0": 0.0,
+        "gen1": 0.0,
+        "gen2": 0.0
+      },
+      "DurationRecordCounts": {
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"append_command\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "append_command",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 8680.0,
+          "CountIncreaseBetweenSamples": 0.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"find_submit\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "find_submit",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 4340.0,
+          "CountIncreaseBetweenSamples": 0.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"save_checkpoint\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "save_checkpoint",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 8.0,
+          "CountIncreaseBetweenSamples": 0.0
+        },
+        "matchengine_persistence_operation_duration_seconds{\"operation\": \"save_submit_result\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "operation": "save_submit_result",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 4340.0,
+          "CountIncreaseBetweenSamples": 0.0
+        },
+        "matchengine_matching_duration_seconds{\"outcome\": \"success\", \"side\": \"buy\"}": {
+          "Tags": {
+            "outcome": "success",
+            "side": "buy"
+          },
+          "ObservedCountAtLastSample": 4340.0,
+          "CountIncreaseBetweenSamples": 0.0
+        },
+        "matchengine_checkpoint_duration_seconds{\"outcome\": \"success\"}": {
+          "Tags": {
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 8.0,
+          "CountIncreaseBetweenSamples": 0.0
+        },
+        "matchengine_recovery_duration_seconds{\"mode\": \"full\", \"outcome\": \"success\"}": {
+          "Tags": {
+            "mode": "full",
+            "outcome": "success"
+          },
+          "ObservedCountAtLastSample": 1.0,
+          "CountIncreaseBetweenSamples": 0.0
+        }
+      }
+    }
+  ],
+  "Limitations": "Sampled peaks are lower bounds. Counter differences omit partial scrape intervals. GC/allocations are process-wide. Duration record counts are cumulative, not per-phase percentiles. Full raw series stay in ignored results."
+}

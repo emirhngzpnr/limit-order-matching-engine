@@ -115,6 +115,11 @@ internal static class OrderBookInvariantRunner
                 var buys = book.GetBuyOrders().Select(OrderValue.From).ToArray();
                 var sells = book.GetSellOrders().Select(OrderValue.From).ToArray();
                 var active = buys.Concat(sells).ToArray();
+                var counts = book.GetCounts();
+                Require(counts.BuyOrders == buys.Length && counts.SellOrders == sells.Length
+                    && counts.BuyPriceLevels == buys.Select(row => row.Price).Distinct().Count()
+                    && counts.SellPriceLevels == sells.Select(row => row.Price).Distinct().Count(),
+                    "observed_counts", "Book counters differ from complete resting state.");
                 Require(active.Select(order => order.Id).Distinct().Count() == active.Length,
                     "unique_active_ids", "Repeated active ID.");
                 foreach (var item in active)

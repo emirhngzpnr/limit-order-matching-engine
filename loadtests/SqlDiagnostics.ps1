@@ -80,7 +80,8 @@ WITH runtime AS (
 )
 SELECT q.query_id AS QueryId, p.plan_id AS PlanId,
        CASE WHEN t.query_sql_text LIKE '%UPDATE%' AND t.query_sql_text LIKE '%ResultJson%' THEN 'result_update'
-            WHEN t.query_sql_text LIKE '%INSERT%' THEN 'command_insert'
+            WHEN t.query_sql_text LIKE '%INSERT INTO ~[OrderBookCheckpoints~]%' ESCAPE '~' THEN 'checkpoint_insert'
+            WHEN t.query_sql_text LIKE '%INSERT INTO ~[OrderCommands~]%' ESCAPE '~' THEN 'command_insert'
             WHEN t.query_sql_text LIKE '%IdempotencyKey] =%' THEN 'key_lookup'
             ELSE 'other_command_read' END AS Operation,
        r.Executions, r.MeanDurationMs, r.MaxDurationMs, r.MaxCpuMs, r.MeanLogicalReads,
@@ -91,7 +92,7 @@ FROM sys.query_store_query q
 JOIN sys.query_store_query_text t ON t.query_text_id = q.query_text_id
 JOIN sys.query_store_plan p ON p.query_id = q.query_id
 JOIN runtime r ON r.plan_id = p.plan_id
-WHERE t.query_sql_text LIKE '%OrderCommands%' AND t.query_sql_text NOT LIKE '%query_store%';
+WHERE (t.query_sql_text LIKE '%OrderCommands%' OR t.query_sql_text LIKE '%OrderBookCheckpoints%') AND t.query_sql_text NOT LIKE '%query_store%';
 '@)
     $waits = @(Read-DiagnosticRows $connectionString @'
 SELECT w.plan_id AS PlanId, w.wait_category_desc AS WaitCategory,
@@ -101,7 +102,7 @@ FROM sys.query_store_wait_stats w
 JOIN sys.query_store_plan p ON p.plan_id = w.plan_id
 JOIN sys.query_store_query q ON q.query_id = p.query_id
 JOIN sys.query_store_query_text t ON t.query_text_id = q.query_text_id
-WHERE w.execution_type = 0 AND t.query_sql_text LIKE '%OrderCommands%'
+WHERE w.execution_type = 0 AND (t.query_sql_text LIKE '%OrderCommands%' OR t.query_sql_text LIKE '%OrderBookCheckpoints%')
       AND t.query_sql_text NOT LIKE '%query_store%'
 GROUP BY w.plan_id, w.wait_category_desc;
 '@)
@@ -111,7 +112,7 @@ SELECT p.plan_id AS PlanId, p.query_plan AS PlanXml
 FROM sys.query_store_plan p
 JOIN sys.query_store_query q ON q.query_id = p.query_id
 JOIN sys.query_store_query_text t ON t.query_text_id = q.query_text_id
-WHERE t.query_sql_text LIKE '%OrderCommands%' AND t.query_sql_text NOT LIKE '%query_store%';
+WHERE (t.query_sql_text LIKE '%OrderCommands%' OR t.query_sql_text LIKE '%OrderBookCheckpoints%') AND t.query_sql_text NOT LIKE '%query_store%';
 '@ | ForEach-Object {
         $xml = [xml]$_.PlanXml
         $namespaces = [System.Xml.XmlNamespaceManager]::new($xml.NameTable)
@@ -171,7 +172,8 @@ function Export-SafeCommandTimings([string] $logPath, [string] $outputPath) {
         # EF's default elapsed message uses N0 formatting (localized group separators, integer ms).
         $duration = [double]([regex]::Replace($Matches.elapsed, '[^\d]', ''))
         $operation = if ($entry.Message -match '(?is)\bUPDATE\b.*?\[ResultJson\]') { 'result_update' }
-            elseif ($entry.Message -match '(?is)\bINSERT\b.*?\[OrderCommands\]') { 'command_insert' }
+            elseif ($entry.Message -match '(?is)\bINSERT\s+INTO\s+\[OrderBookCheckpoints\]') { 'checkpoint_insert' }
+            elseif ($entry.Message -match '(?is)\bINSERT\s+INTO\s+\[OrderCommands\]') { 'command_insert' }
             elseif ($entry.Message -match '\[IdempotencyKey\] =') { 'key_lookup' }
             else { 'other_command_read' }
         [pscustomobject]@{ Operation = $operation; DurationMs = $duration; Timestamp = $entry.Timestamp }

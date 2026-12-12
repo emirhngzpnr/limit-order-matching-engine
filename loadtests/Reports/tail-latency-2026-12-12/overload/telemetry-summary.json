@@ -1,0 +1,24 @@
+{
+  "SamplingRatio": 1.0,
+  "ScrapeIntervalSeconds": 5,
+  "Phases": [
+    {
+      "Phase": "orders-overload",
+      "StartUnix": 1797084150,
+      "EndUnix": 1797084167,
+      "SampledQueuePeak": 1.0,
+      "QueueCapacity": 1.0,
+      "SampledPendingPeak": 1.0,
+      "SampledThreadPoolPeak": 0.0,
+      "SampledHeapPeakBytes": 16727504.0,
+      "SampledAllocationBytesPerSecond": 16913833.6,
+      "SampledGcPauseDeltaSeconds": 0.057281000000000006,
+      "SampledGcCollectionsDelta": {
+        "gen0": 16.0,
+        "gen1": 1.0,
+        "gen2": 1.0
+      }
+    }
+  ],
+  "Limitations": "Sampled peaks are lower bounds; counter differences omit partial scrape intervals."
+}

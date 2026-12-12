@@ -1,0 +1,90 @@
+{
+  "ReleaseBuild": {
+    "Command": "dotnet build MatchEngine.slnx -c Release --no-restore",
+    "ExitCode": 0,
+    "Errors": 0,
+    "Warnings": 3,
+    "WarningCodes": [
+      "NU1900"
+    ],
+    "Notes": "Existing NuGet audit feed connectivity warnings; no suppression."
+  },
+  "ReleaseTests": {
+    "Command": "dotnet test MatchEngine.Tests -c Release --no-build --no-restore",
+    "Counters": {
+      "total": "340",
+      "executed": "340",
+      "passed": "340",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "Database": "Newly migrated MatchEngine_ObservabilityTests_<GUID>, removed after run",
+    "CrashRecoveryAndInvariantTestsIncluded": true
+  },
+  "InitialTestEnvironmentFailure": {
+    "Total": 340,
+    "Passed": 337,
+    "Failed": 3,
+    "Cause": "Nonexistent placeholder base database; fixed by preparing an isolated migrated suite database. No test expectations changed."
+  },
+  "SyntaxAndMonitoring": {
+    "RunnerPowerShellParseErrors": 0,
+    "TelemetryPowerShellParseErrors": 0,
+    "ComposeConfigValid": true,
+    "GrafanaPanelCount": 23,
+    "TempoDatasourceHealth": "OK"
+  },
+  "Workloads": {
+    "control": {
+      "RunnerPassed": true,
+      "RunId": "5912cb464e144717a2d1548484bd7b30",
+      "DatabaseRemoved": true,
+      "BookEmpty": true,
+      "ActualSubmits": 4445,
+      "ActualCancels": 4435,
+      "DurableResults": 4445
+    },
+    "overload": {
+      "RunnerPassed": true,
+      "RunId": "5c260da6cacc4034a48aaecce830853d",
+      "DatabaseRemoved": true,
+      "BookEmpty": true,
+      "ActualSubmits": 2348,
+      "ActualCancels": 2348,
+      "DurableResults": 2348
+    },
+    "snapshot": {
+      "RunnerPassed": true,
+      "RunId": "a791848c49274c038725cd1cda6050b6",
+      "DatabaseRemoved": true,
+      "BookEmpty": true,
+      "ActualSubmits": 0,
+      "ActualCancels": 0,
+      "DurableResults": 0
+    },
+    "diagnostic-attempt": {
+      "RunnerPassed": false,
+      "K6WorkflowsPassed": true,
+      "PostLoadCountVerification": "SQL timeout",
+      "DatabaseRemoved": true,
+      "EvidenceUsableForLatency": true
+    },
+    "failed-attempt": {
+      "RunnerPassed": false,
+      "Reason": "20-VU HTTP timeouts and failed final snapshot"
+    }
+  },
+  "WorkingTreeWasModified": true,
+  "PerformanceImprovementClaimed": false
+}

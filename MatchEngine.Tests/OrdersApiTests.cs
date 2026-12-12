@@ -55,6 +55,52 @@ public class OrdersApiTests : IAsyncLifetime
         _factory = new OrdersApiFactory(testConnectionString);
     }
 
+    [Fact]
+    public async Task Metrics_ExportsNativeRuntimeAndEmptyQueueBeforeAnyOrder()
+    {
+        var metrics = await _client.GetStringAsync("/metrics");
+        Assert.Contains("# TYPE matchengine_queue_depth gauge", metrics);
+        Assert.Contains("# TYPE matchengine_queue_pending_admissions gauge", metrics);
+        Assert.Contains("# TYPE matchengine_book_active_orders gauge", metrics);
+        Assert.Contains("# TYPE matchengine_book_active_price_levels gauge", metrics);
+        Assert.Contains("# TYPE dotnet_thread_pool_queue_length gauge", metrics);
+        Assert.Contains("# TYPE dotnet_gc_heap_total_allocated_bytes_total counter", metrics);
+        Assert.DoesNotContain("order_id=", metrics, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("idempotency_key=", metrics, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Tracing_CorrelatesHttpQueueMatchingAndSqlWithoutBusinessMetricLabels()
+    {
+        var spans = new System.Collections.Concurrent.ConcurrentQueue<System.Diagnostics.Activity>();
+        var traceId = System.Diagnostics.ActivityTraceId.CreateRandom();
+        using var listener = new System.Diagnostics.ActivityListener
+        {
+            ShouldListenTo = source => source.Name.StartsWith("MatchEngine."),
+            Sample = (ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _) =>
+                System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = span => { if (span.TraceId == traceId) spans.Enqueue(span); }
+        };
+        System.Diagnostics.ActivitySource.AddActivityListener(listener);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/orders");
+        var parentId = System.Diagnostics.ActivitySpanId.CreateRandom();
+        request.Headers.Add("traceparent", $"00-{traceId}-{parentId}-01");
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        request.Content = JsonContent.Create(new { quantity = 1, limitPrice = 100, side = "Buy" });
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(traceId.ToString(), Assert.Single(response.Headers.GetValues("X-Trace-Id")));
+        // The response can complete before the final consumer instrumentation; wait for a boundary.
+        await _client.GetAsync("/order-book?limit=10");
+        var processing = Assert.Single(spans, span => span.OperationName == "queue.process");
+        Assert.NotEqual(parentId, processing.ParentSpanId); // HTTP server span sits between them.
+        foreach (var name in new[] { "matching.submit", "sql.append_command", "sql.find_submit", "sql.save_submit_result" })
+        {
+            var child = Assert.Single(spans, span => span.OperationName == name);
+            Assert.Equal(processing.SpanId, child.ParentSpanId);
+        }
+    }
+
     public async Task InitializeAsync()
     {
         try

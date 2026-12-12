@@ -1,4 +1,5 @@
 import http from 'k6/http';
+import { captureTrace } from './orders-common.js';
 import { check, sleep } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
 
@@ -46,6 +47,7 @@ export default function () {
     tags: { endpoint: 'snapshot', name: 'GET /order-book' },
   });
 
+  captureTrace(response, 'snapshot');
   snapshotRequests.add(1);
   snapshotHttpDuration.add(response.timings.duration);
 

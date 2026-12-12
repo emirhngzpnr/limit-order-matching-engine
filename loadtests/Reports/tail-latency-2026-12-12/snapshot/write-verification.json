@@ -1,0 +1,34 @@
+{
+  "RunId": "a791848c49274c038725cd1cda6050b6",
+  "StartedAtUtc": "2026-12-12T14:06:21.5848749+00:00",
+  "CompletedAtUtc": "2026-12-12T14:07:39.6742229+00:00",
+  "RepositoryRevision": "d65b49e3f44523a192bb07bcd56bb7d05eeb0e35",
+  "WorkingTreeDirty": true,
+  "Profile": "Snapshot",
+  "SqlDiagnostics": false,
+  "CaptureTelemetry": true,
+  "OverloadQueueConfiguration": null,
+  "AdmissionRejections": null,
+  "Phases": [
+    {
+      "Name": "snapshot",
+      "VirtualUsers": 5,
+      "StartedAtUtc": "2026-12-12T14:06:43.3694788+00:00",
+      "CompletedAtUtc": "2026-12-12T14:07:14.138Z",
+      "CompletedCycles": null,
+      "CommandRequests": null,
+      "HttpFailureRate": null
+    }
+  ],
+  "ApiPort": 5181,
+  "IsolatedDatabase": true,
+  "ConcurrentCycles": 0,
+  "MatchingCycles": 0,
+  "ExpectedSubmitCommands": 0,
+  "ActualSubmitCommands": 0,
+  "ExpectedCancelCommands": 0,
+  "ActualCancelCommands": 0,
+  "PersistedSubmitResults": 0,
+  "FinalBookEmpty": true,
+  "DatabaseRemoved": true
+}

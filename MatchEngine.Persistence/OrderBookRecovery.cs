@@ -20,6 +20,7 @@ public class OrderBookRecovery(IOrderCommandStore store)
         var started = Stopwatch.GetTimestamp();
         var outcome = "error";
         var mode = "full";
+        using var activity = PersistenceMetrics.Activities.StartActivity("recovery");
         try
         {
             if (useCheckpoints && store is IOrderCheckpointStore checkpoints)
@@ -88,6 +89,12 @@ public class OrderBookRecovery(IOrderCommandStore store)
             return new RecoveredOrderBook(book, lastSequence, new RecoveryStatistics(
                 mode, checkpointSequence, replayed, rejected, Stopwatch.GetElapsedTime(started)));
         }
-        finally { PersistenceMetrics.RecordRecovery(mode, outcome, Stopwatch.GetElapsedTime(started)); }
+        finally
+        {
+            activity?.SetTag("recovery.mode", mode);
+            activity?.SetTag("recovery.commands", replayed);
+            PersistenceMetrics.CompleteActivity(activity, outcome);
+            PersistenceMetrics.RecordRecovery(mode, outcome, Stopwatch.GetElapsedTime(started));
+        }
     }
 }

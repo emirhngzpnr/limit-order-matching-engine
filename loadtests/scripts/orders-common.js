@@ -52,6 +52,7 @@ export function submit(quantity, price, side) {
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
     tags: { name: 'POST /orders' },
   });
+  captureTrace(response, 'submit');
   commandRequests.add(1);
   submitDuration.add(response.timings.duration);
   assertThat(response.status === 200, 'submit returns 200');
@@ -66,6 +67,7 @@ export function cancel(orderId) {
   const response = http.del(`${baseUrl}/orders/${orderId}`, null, {
     timeout: '10s', redirects: 0, tags: { name: 'DELETE /orders/:orderId' },
   });
+  captureTrace(response, 'cancel');
   commandRequests.add(1);
   cancelDuration.add(response.timings.duration);
   assertThat(response.status === 204, 'cancel returns 204');
@@ -89,4 +91,14 @@ export function writeSummary(data, scenario, configuration) {
     stdout: `${JSON.stringify({ scenario, virtualUsers: configuration.virtualUsers, ...result }, null, 2)}\n`,
     [`/results/${scenario}-summary.json`]: JSON.stringify(report, null, 2),
   };
+}
+
+// Opt-in trace correlation; never log payloads or business identifiers.
+export function captureTrace(response, operation) {
+  if ((__ENV.CAPTURE_TELEMETRY || '').toLowerCase() !== 'true' || response.timings.duration < 100) return;
+  const traceId = response.headers['X-Trace-Id'];
+  if (/^[a-f0-9]{32}$/.test(traceId || '')) console.log(JSON.stringify({
+    telemetryTrace: { traceId, operation, durationMs: response.timings.duration, status: response.status,
+      atUtc: new Date().toISOString() }
+  }));
 }

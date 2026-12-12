@@ -1,0 +1,220 @@
+[
+  {
+    "Phase": "snapshot",
+    "SlowResponseCount": 5,
+    "Traces": [
+      {
+        "TraceId": "0197ce05ed673ca7d1c2af5fda096782",
+        "Spans": [
+          {
+            "Name": "queue.wait",
+            "SpanId": "QqwawADUIk8=",
+            "ParentSpanId": "+0WVuP9t5so=",
+            "StartUnixNano": "1797084404042295900",
+            "DurationMs": 8.243712,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "snapshot"
+              }
+            }
+          },
+          {
+            "Name": "queue.process",
+            "SpanId": "Tym65kWByak=",
+            "ParentSpanId": "+0WVuP9t5so=",
+            "StartUnixNano": "1797084404050548000",
+            "DurationMs": 0.06016,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "snapshot"
+              },
+              "queue.depth": {
+                "intValue": "3"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "GET order-book",
+            "SpanId": "+0WVuP9t5so=",
+            "ParentSpanId": null,
+            "StartUnixNano": "1797084403987196700",
+            "DurationMs": 112.059904,
+            "Status": {},
+            "Tags": {
+              "http.response.status_code": {
+                "intValue": "200"
+              },
+              "http.route": {
+                "stringValue": "order-book"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "TraceId": "257a37fd440ab0fc6f0e51d637b7d4fa",
+        "Spans": [
+          {
+            "Name": "queue.wait",
+            "SpanId": "vVdT3AwmXSM=",
+            "ParentSpanId": "gM+KX5fPtq8=",
+            "StartUnixNano": "1797084404042262100",
+            "DurationMs": 8.369664,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "snapshot"
+              }
+            }
+          },
+          {
+            "Name": "queue.process",
+            "SpanId": "+DQp5s2ZI/c=",
+            "ParentSpanId": "gM+KX5fPtq8=",
+            "StartUnixNano": "1797084404050637600",
+            "DurationMs": 0.019968,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "snapshot"
+              },
+              "queue.depth": {
+                "intValue": "2"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "GET order-book",
+            "SpanId": "gM+KX5fPtq8=",
+            "ParentSpanId": null,
+            "StartUnixNano": "1797084403987588100",
+            "DurationMs": 111.658752,
+            "Status": {},
+            "Tags": {
+              "http.response.status_code": {
+                "intValue": "200"
+              },
+              "http.route": {
+                "stringValue": "order-book"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "TraceId": "4e2125400d10fbbd157b34cb9090f7c0",
+        "Spans": [
+          {
+            "Name": "queue.wait",
+            "SpanId": "lnXGM+Aykhs=",
+            "ParentSpanId": "iZO4uODl4VA=",
+            "StartUnixNano": "1797084404042311000",
+            "DurationMs": 8.391168,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "snapshot"
+              }
+            }
+          },
+          {
+            "Name": "queue.process",
+            "SpanId": "HbkuLvIIWWM=",
+            "ParentSpanId": "iZO4uODl4VA=",
+            "StartUnixNano": "1797084404050706800",
+            "DurationMs": 0.020224,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "snapshot"
+              },
+              "queue.depth": {
+                "intValue": "0"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "GET order-book",
+            "SpanId": "iZO4uODl4VA=",
+            "ParentSpanId": null,
+            "StartUnixNano": "1797084403986792600",
+            "DurationMs": 112.490752,
+            "Status": {},
+            "Tags": {
+              "http.response.status_code": {
+                "intValue": "200"
+              },
+              "http.route": {
+                "stringValue": "order-book"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "TraceId": "a7ce8a4504145e1f6ec39e7f9cb96dd2",
+        "Spans": [
+          {
+            "Name": "queue.wait",
+            "SpanId": "KAD8hLcblAo=",
+            "ParentSpanId": "pES1iLHGrtU=",
+            "StartUnixNano": "1797084404042276700",
+            "DurationMs": 3.56224,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "snapshot"
+              }
+            }
+          },
+          {
+            "Name": "queue.process",
+            "SpanId": "wWGpbAuVylQ=",
+            "ParentSpanId": "pES1iLHGrtU=",
+            "StartUnixNano": "1797084404045858800",
+            "DurationMs": 4.501248,
+            "Status": {},
+            "Tags": {
+              "request.type": {
+                "stringValue": "snapshot"
+              },
+              "queue.depth": {
+                "intValue": "4"
+              },
+              "outcome": {
+                "stringValue": "success"
+              }
+            }
+          },
+          {
+            "Name": "GET order-book",
+            "SpanId": "pES1iLHGrtU=",
+            "ParentSpanId": null,
+            "StartUnixNano": "1797084403986792600",
+            "DurationMs": 112.50048,
+            "Status": {},
+            "Tags": {
+              "http.response.status_code": {
+                "intValue": "200"
+              },
+              "http.route": {
+                "stringValue": "order-book"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

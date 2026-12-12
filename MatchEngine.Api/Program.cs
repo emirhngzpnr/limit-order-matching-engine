@@ -5,6 +5,11 @@ using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 using MatchEngine.Api.Errors;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Exporter;
+using MatchEngine.Api.Telemetry;
+using System.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,11 +71,30 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 builder.Services
     .AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService("MatchEngine.Api"))
+    .WithTracing(tracing =>
+    {
+        var endpoint = builder.Configuration["Tracing:OtlpEndpoint"];
+        var ratio = builder.Configuration.GetValue<double>("Tracing:SamplingRatio", 0.1);
+        if (!double.IsFinite(ratio) || ratio < 0 || ratio > 1)
+            throw new InvalidOperationException("Tracing:SamplingRatio must be between zero and one.");
+        tracing.AddSource("MatchEngine.Runtime", "MatchEngine.Persistence", "MatchEngine.Matching")
+            .SetSampler(new ParentBasedSampler(new TraceIdRatioBasedSampler(string.IsNullOrEmpty(endpoint) ? 0 : ratio)))
+            .AddAspNetCoreInstrumentation(options => options.Filter = context =>
+                !context.Request.Path.StartsWithSegments("/metrics") && !context.Request.Path.StartsWithSegments("/health"))
+            .AddProcessor(new SafeTraceProcessor());
+        if (!string.IsNullOrEmpty(endpoint))
+        {
+            if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || (uri.Scheme != "http" && uri.Scheme != "https"))
+                throw new InvalidOperationException("Tracing:OtlpEndpoint must be an absolute HTTP(S) traces endpoint.");
+            tracing.AddOtlpExporter(options => { options.Endpoint = uri; options.Protocol = OtlpExportProtocol.HttpProtobuf; });
+        }
+    })
     .WithMetrics(metrics =>
     {
         metrics.AddMeter(
             "MatchEngine.Runtime",
-            "MatchEngine.Persistence");
+            "MatchEngine.Persistence", "MatchEngine.Matching", "System.Runtime", "Microsoft.AspNetCore.Hosting");
 
         double[] durationBoundaries =
         {
@@ -97,6 +121,8 @@ builder.Services
             "matchengine.request.processing.duration",
             "matchengine.request.wait.duration",
             "matchengine.recovery.duration",
+            "matchengine.matching.duration",
+            "matchengine.checkpoint.duration",
             "matchengine.persistence.operation.duration"
         };
 
@@ -114,6 +140,17 @@ builder.Services
     });
 
 var app = builder.Build();
+
+app.Use(async (context, next) =>
+{
+    var traceId = Activity.Current?.TraceId.ToString();
+    if (traceId is not null) context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Trace-Id"] = traceId;
+        return Task.CompletedTask;
+    });
+    await next(context);
+});
 
 
 app.UseExceptionHandler();

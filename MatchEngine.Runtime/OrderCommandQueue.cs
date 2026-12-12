@@ -14,6 +14,7 @@ public class OrderCommandQueue
     private readonly int _maxPendingAdmissions;
     private int _pendingAdmissions;
     private int _consumerStarted;
+    private readonly EngineGaugeState _gauges;
 
     public OrderCommandQueue(
         OrderCommandProcessor processor,
@@ -41,6 +42,9 @@ public class OrderCommandQueue
         };
 
         _channel = Channel.CreateBounded<QueuedOrderCommand>(options);
+        _gauges = EngineMetrics.RegisterQueue(() => _channel.Reader.Count,
+            () => Volatile.Read(ref _pendingAdmissions), capacity);
+        _gauges.Publish(processor.GetObservedCounts());
     }
 
     public async Task<SubmitOrderResult> SubmitAsync(
@@ -80,11 +84,21 @@ public class OrderCommandQueue
                 "Bu kuyruk için tüketici zaten başlatıldı.");
         }
 
+        // The consumer lifetime is not a request span. Each queued item carries its own parent.
+        Activity.Current = null;
+
         try
         {
             await foreach (var request in _channel.Reader.ReadAllAsync())
             {
                 string requestType = GetRequestType(request);
+                using (var waiting = EngineMetrics.Activities.StartActivity("queue.wait", ActivityKind.Internal,
+                    request.ParentContext, startTime: request.CreatedAtUtc))
+                    waiting?.SetTag("request.type", requestType);
+                using var processing = EngineMetrics.Activities.StartActivity("queue.process", ActivityKind.Consumer,
+                    request.ParentContext);
+                processing?.SetTag("request.type", requestType);
+                processing?.SetTag("queue.depth", _channel.Reader.Count);
 
                 string outcome = "error";
 
@@ -128,6 +142,7 @@ public class OrderCommandQueue
                 }
                 catch (Exception exception)
                 {
+                    processing?.SetStatus(ActivityStatusCode.Error, exception.GetType().Name);
                     FailRequest(request, exception);
 
                     if (_processor.RequiresRecovery)
@@ -138,6 +153,8 @@ public class OrderCommandQueue
 
                 finally
                 {
+                    processing?.SetTag("outcome", outcome);
+                    _gauges.Publish(_processor.GetObservedCounts());
                     var processingDuration = Stopwatch.GetElapsedTime(startedAt);
 
                     var waitingDuration = Stopwatch.GetElapsedTime(
@@ -167,6 +184,7 @@ public class OrderCommandQueue
 
             throw;
         }
+        finally { _gauges.Dispose(); }
     }
 
     private static void FailRequest(

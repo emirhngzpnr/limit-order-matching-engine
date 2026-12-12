@@ -8,6 +8,7 @@ public class OrderCommandProcessor
     private long _lastAppliedSequenceNumber;
     private int _commandsSinceCheckpoint;
     public bool RequiresRecovery => _requiresRecovery;
+    public OrderBookCounts GetObservedCounts() => _book.GetCounts();
 
     public OrderCommandProcessor(
         IOrderCommandStore store,
@@ -104,7 +105,29 @@ public class OrderCommandProcessor
         _requiresRecovery = true;
         var sequence = await AppendAsync(command);
 
-        var trades = _book.Submit(order);
+        IReadOnlyList<Trade> trades;
+        var matchingStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+        var matchingOutcome = "error";
+        using (var activity = Diagnostics.MatchingDiagnostics.Activities.StartActivity("matching.submit"))
+        {
+            try
+            {
+                trades = _book.Submit(order);
+                matchingOutcome = "success";
+                activity?.SetTag("trades.count", trades.Count);
+            }
+            catch (Exception exception)
+            {
+                activity?.SetStatus(System.Diagnostics.ActivityStatusCode.Error, exception.GetType().Name);
+                throw;
+            }
+            finally
+            {
+                activity?.SetTag("outcome", matchingOutcome);
+                Diagnostics.MatchingDiagnostics.Record(order.Side == OrderSide.Buy ? "buy" : "sell", matchingOutcome,
+                    System.Diagnostics.Stopwatch.GetElapsedTime(matchingStarted));
+            }
+        }
 
         var result = new SubmitOrderResult(
             command.OrderId,
@@ -160,8 +183,20 @@ public class OrderCommandProcessor
         _lastAppliedSequenceNumber = sequence;
         if (_checkpointEveryCommands == 0 || ++_commandsSinceCheckpoint < _checkpointEveryCommands) return;
         // The single consumer awaits export/save; no mutation may interleave with them.
-        await checkpoints.SaveCheckpointAsync(_book.ExportCheckpoint(sequence, DateTimeOffset.UtcNow));
-        _commandsSinceCheckpoint = 0;
+        using var checkpointActivity = Diagnostics.PersistenceMetrics.Activities.StartActivity("checkpoint.create");
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var outcome = "error";
+        try
+        {
+            await checkpoints.SaveCheckpointAsync(_book.ExportCheckpoint(sequence, DateTimeOffset.UtcNow));
+            _commandsSinceCheckpoint = 0;
+            outcome = "success";
+        }
+        finally
+        {
+            Diagnostics.PersistenceMetrics.CompleteActivity(checkpointActivity, outcome);
+            Diagnostics.PersistenceMetrics.RecordCheckpoint(outcome, System.Diagnostics.Stopwatch.GetElapsedTime(started));
+        }
     }
 
     public OrderBookSnapshot GetSnapshot(int limit)

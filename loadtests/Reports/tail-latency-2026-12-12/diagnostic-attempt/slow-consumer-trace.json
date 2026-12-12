@@ -1,0 +1,110 @@
+[
+  {
+    "TraceId": "9ca8bb22b290e3386f658b9df5ad9196",
+    "Spans": [
+      {
+        "Name": "POST orders",
+        "SpanId": "qhoUdsYK1DE=",
+        "ParentSpanId": null,
+        "StartUnixNano": "1797083652971001600",
+        "DurationMs": 6191.270656,
+        "Status": {},
+        "Tags": {
+          "http.response.status_code": {
+            "intValue": "200"
+          },
+          "http.route": {
+            "stringValue": "orders"
+          }
+        }
+      },
+      {
+        "Name": "queue.wait",
+        "SpanId": "68BRnb/CI3Q=",
+        "ParentSpanId": "qhoUdsYK1DE=",
+        "StartUnixNano": "1797083652971224200",
+        "DurationMs": 0.04096,
+        "Status": {},
+        "Tags": {
+          "request.type": {
+            "stringValue": "submit"
+          }
+        }
+      },
+      {
+        "Name": "queue.process",
+        "SpanId": "M/xmOyaKQf0=",
+        "ParentSpanId": "qhoUdsYK1DE=",
+        "StartUnixNano": "1797083652971267700",
+        "DurationMs": 6190.855936,
+        "Status": {},
+        "Tags": {
+          "request.type": {
+            "stringValue": "submit"
+          },
+          "queue.depth": {
+            "intValue": "0"
+          },
+          "outcome": {
+            "stringValue": "success"
+          }
+        }
+      },
+      {
+        "Name": "sql.find_submit",
+        "SpanId": "QnWw8+RdS8k=",
+        "ParentSpanId": "M/xmOyaKQf0=",
+        "StartUnixNano": "1797083652971275400",
+        "DurationMs": 6174.790656,
+        "Status": {},
+        "Tags": {
+          "outcome": {
+            "stringValue": "success"
+          }
+        }
+      },
+      {
+        "Name": "sql.append_command",
+        "SpanId": "C2jv64h1CuY=",
+        "ParentSpanId": "M/xmOyaKQf0=",
+        "StartUnixNano": "1797083659146078100",
+        "DurationMs": 4.526336,
+        "Status": {},
+        "Tags": {
+          "outcome": {
+            "stringValue": "success"
+          }
+        }
+      },
+      {
+        "Name": "sql.save_submit_result",
+        "SpanId": "/q7NqDGyV/0=",
+        "ParentSpanId": "M/xmOyaKQf0=",
+        "StartUnixNano": "1797083659150626500",
+        "DurationMs": 11.463424,
+        "Status": {},
+        "Tags": {
+          "outcome": {
+            "stringValue": "success"
+          }
+        }
+      },
+      {
+        "Name": "matching.submit",
+        "SpanId": "eRcM92iR8N4=",
+        "ParentSpanId": "M/xmOyaKQf0=",
+        "StartUnixNano": "1797083659150615500",
+        "DurationMs": 0.008192,
+        "Status": {},
+        "Tags": {
+          "trades.count": {
+            "intValue": "0"
+          },
+          "outcome": {
+            "stringValue": "success"
+          }
+        }
+      }
+    ]
+  }
+]

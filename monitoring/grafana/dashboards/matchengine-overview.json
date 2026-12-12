@@ -2,7 +2,7 @@
   "id": null,
   "uid": "matchengine-overview",
   "title": "MatchEngine Overview",
-  "description": "Queue processing, command append and idempotency telemetry for the local matching engine.",
+  "description": "Matching engine queues, domain state, persistence, runtime and traces. Percentiles are histogram estimates; sampled gauges can miss short peaks.",
   "tags": [
     "matchengine",
     "local",
@@ -718,11 +718,695 @@
         "mode": "markdown",
         "content": "Metrics cover queue processing attempts, **not all HTTP requests**. Rates/quantiles use a 1-minute window; allow at least two scrapes and generate traffic. Idle histograms may show gaps/NaN. Persistence panels require SQL store traffic; snapshot reads do not produce it. Histogram percentiles are bucket estimates, especially uncertain with few requests. API scrape status is separate from `/health/ready`. This dashboard is for observation, **not a capacity or hard real-time guarantee**."
       }
+    },
+    {
+      "id": 20,
+      "title": "Buffered queue depth / capacity",
+      "type": "timeseries",
+      "description": "Scraped buffered requests only; excludes consumer and callers awaiting admission.",
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "matchengine_queue_depth{job=\"$job\"}",
+          "legendFormat": "buffered",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "expr": "matchengine_queue_capacity{job=\"$job\"}",
+          "legendFormat": "capacity",
+          "refId": "B",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "title": "Pending admissions",
+      "type": "timeseries",
+      "description": "Callers awaiting channel admission. Peaks between scrapes may be missed.",
+      "gridPos": {
+        "x": 12,
+        "y": 44,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "matchengine_queue_pending_admissions{job=\"$job\"}",
+          "legendFormat": "pending",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "title": "Active orders by side",
+      "type": "timeseries",
+      "description": "Last completed consumer boundary. Scrapes never enumerate the mutable book.",
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "matchengine_book_active_orders{job=\"$job\"}",
+          "legendFormat": "{{side}}",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "Active price levels",
+      "type": "timeseries",
+      "description": "Price levels per side, published by the single consumer.",
+      "gridPos": {
+        "x": 12,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "matchengine_book_active_price_levels{job=\"$job\"}",
+          "legendFormat": "{{side}}",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "Matching execution duration",
+      "type": "timeseries",
+      "description": "Pure OrderBook.Submit time; excludes journal append, result persistence and checkpoint.",
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum by (le, side) (rate(matchengine_matching_duration_seconds_bucket{job=\"$job\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{side}}",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "title": "Checkpoint and recovery duration",
+      "type": "timeseries",
+      "description": "Checkpoint includes export, serialization and save. Recovery is recorded at startup; sum is cumulative, not a percentile.",
+      "gridPos": {
+        "x": 12,
+        "y": 60,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(matchengine_checkpoint_duration_seconds_bucket{job=\"$job\"}[$__rate_interval])))",
+          "legendFormat": "checkpoint p99",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "expr": "matchengine_recovery_duration_seconds_sum{job=\"$job\"}",
+          "legendFormat": "startup recovery sum",
+          "refId": "B",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "title": "GC collections / second",
+      "type": "timeseries",
+      "description": "Native System.Runtime metrics; no duplicate runtime instrumentation.",
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "rate(dotnet_gc_collections_total{job=\"$job\"}[$__rate_interval])",
+          "legendFormat": "{{gc_heap_generation}}",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "Managed heap and committed bytes",
+      "type": "timeseries",
+      "description": "Heap is updated at GC, not current live-object size.",
+      "gridPos": {
+        "x": 12,
+        "y": 68,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum(dotnet_gc_last_collection_heap_size_bytes{job=\"$job\"})",
+          "legendFormat": "last collection heap",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "expr": "dotnet_gc_last_collection_memory_committed_size_bytes{job=\"$job\"}",
+          "legendFormat": "committed",
+          "refId": "B",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "title": "Allocation rate",
+      "type": "timeseries",
+      "description": "Process-wide managed allocations; not per-order retained memory.",
+      "gridPos": {
+        "x": 0,
+        "y": 76,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "rate(dotnet_gc_heap_total_allocated_bytes_total{job=\"$job\"}[$__rate_interval])",
+          "legendFormat": "allocated bytes/s",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "title": "GC pause time",
+      "type": "timeseries",
+      "description": "Cumulative pause counter derivative; cannot identify the cause of an individual request by itself.",
+      "gridPos": {
+        "x": 12,
+        "y": 76,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "rate(dotnet_gc_pause_time_seconds_total{job=\"$job\"}[$__rate_interval])",
+          "legendFormat": "pause seconds/s",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "title": "Thread pool backlog and workers",
+      "type": "timeseries",
+      "description": "Runtime work queue differs from matching engine channel queue.",
+      "gridPos": {
+        "x": 0,
+        "y": 84,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "dotnet_thread_pool_queue_length{job=\"$job\"}",
+          "legendFormat": "queued work",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "expr": "dotnet_thread_pool_thread_count{job=\"$job\"}",
+          "legendFormat": "workers",
+          "refId": "B",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "title": "HTTP duration p50 / p95 / p99",
+      "type": "timeseries",
+      "description": "Server-side histogram estimates; use k6 trends for measured client percentiles and maximum.",
+      "gridPos": {
+        "x": 12,
+        "y": 84,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "matchengine-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"$job\"}[$__rate_interval])))",
+          "legendFormat": "p50",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"$job\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "refId": "B",
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"$job\"}[$__rate_interval])))",
+          "legendFormat": "p99",
+          "refId": "C",
+          "range": true
+        }
+      ]
     }
   ],
   "refresh": "5s",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "time": {
     "from": "now-15m",
     "to": "now"
@@ -767,5 +1451,12 @@
   "annotations": {
     "list": []
   },
-  "links": []
+  "links": [
+    {
+      "title": "Explore traces (Tempo)",
+      "type": "link",
+      "url": "/explore?schemaVersion=1&panes=%7B%22trace%22:%7B%22datasource%22:%22matchengine-tempo%22,%22queries%22:%5B%7B%22refId%22:%22A%22,%22queryType%22:%22traceql%22,%22query%22:%22%7Bresource.service.name%3D%5C%22MatchEngine.Api%5C%22%7D%22%7D%5D%7D%7D",
+      "targetBlank": true
+    }
+  ]
 }

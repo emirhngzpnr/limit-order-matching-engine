@@ -1,0 +1,70 @@
+[
+  {
+    "Phase": "orders-concurrent-vus5",
+    "SlowResponseCount": 8,
+    "SlowResponses": [
+      {
+        "traceId": "7ce2dfa18ac40eaa6743384781d3454f",
+        "operation": "submit",
+        "durationMs": 557.138487,
+        "status": 200,
+        "atUtc": "2026-12-12T13:59:27.203Z"
+      },
+      {
+        "traceId": "df7ac5f498966827a31bc442802fcdd3",
+        "operation": "submit",
+        "durationMs": 551.197025,
+        "status": 200,
+        "atUtc": "2026-12-12T13:59:27.197Z"
+      },
+      {
+        "traceId": "049fe4d9db1f105ec4cac06d9e892dc3",
+        "operation": "submit",
+        "durationMs": 546.05756,
+        "status": 200,
+        "atUtc": "2026-12-12T13:59:27.192Z"
+      }
+    ],
+    "Traces": []
+  },
+  {
+    "Phase": "orders-concurrent-vus10",
+    "SlowResponseCount": 0,
+    "SlowResponses": [],
+    "Traces": []
+  },
+  {
+    "Phase": "orders-concurrent-vus20",
+    "SlowResponseCount": 21,
+    "SlowResponses": [
+      {
+        "traceId": "63dfb418e1f2c25553099c3023b97dea",
+        "operation": "submit",
+        "durationMs": 4654.202433,
+        "status": 200,
+        "atUtc": "2026-12-12T14:00:41.544Z"
+      },
+      {
+        "traceId": "da34b69695a2179f027c6b8aa40e990c",
+        "operation": "cancel",
+        "durationMs": 4651.758484,
+        "status": 204,
+        "atUtc": "2026-12-12T14:00:41.545Z"
+      },
+      {
+        "traceId": "b40279725b2293c58d34ad4952913f32",
+        "operation": "submit",
+        "durationMs": 4651.630892,
+        "status": 200,
+        "atUtc": "2026-12-12T14:00:41.542Z"
+      }
+    ],
+    "Traces": []
+  },
+  {
+    "Phase": "orders-matching",
+    "SlowResponseCount": 0,
+    "SlowResponses": [],
+    "Traces": []
+  }
+]
