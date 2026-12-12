@@ -11,6 +11,7 @@ public sealed class EngineHostedService : IHostedService
     private readonly ILogger<EngineHostedService> _logger;
     private readonly IHostApplicationLifetime _applicationLifetime;
     private readonly EngineQueueOptions _queueOptions;
+    private readonly EngineCheckpointOptions _checkpointOptions;
 
     private MatchEngineDbContext? _context;
     private OrderEngine? _engine;
@@ -25,12 +26,14 @@ public sealed class EngineHostedService : IHostedService
         IDbContextFactory<MatchEngineDbContext> contextFactory,
         ILogger<EngineHostedService> logger,
         IHostApplicationLifetime applicationLifetime,
-        IOptions<EngineQueueOptions> queueOptions)
+        IOptions<EngineQueueOptions> queueOptions,
+        IOptions<EngineCheckpointOptions>? checkpointOptions = null)
     {
         _contextFactory = contextFactory;
         _logger = logger;
         _applicationLifetime = applicationLifetime;
         _queueOptions = queueOptions.Value;
+        _checkpointOptions = checkpointOptions?.Value ?? new EngineCheckpointOptions();
     }
 
     public bool IsReady
@@ -81,7 +84,11 @@ public sealed class EngineHostedService : IHostedService
                 capacity: _queueOptions.Capacity,
                 stoppingToken: cancellationToken,
                 admissionTimeout: _queueOptions.AdmissionTimeout,
-                maxPendingAdmissions: _queueOptions.MaxPendingAdmissions);
+                maxPendingAdmissions: _queueOptions.MaxPendingAdmissions,
+                checkpointEveryCommands: _checkpointOptions.EveryCommands);
+            _logger.LogInformation("Recovery mode {Mode}: replayed {Commands} commands in {DurationMs} ms; rejected {Rejected} checkpoints.",
+                engine.Recovery.Mode, engine.Recovery.CommandsReplayed, engine.Recovery.Duration.TotalMilliseconds,
+                engine.Recovery.RejectedCheckpoints);
         }
         catch
         {

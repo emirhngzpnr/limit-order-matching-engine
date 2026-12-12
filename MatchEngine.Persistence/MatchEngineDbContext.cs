@@ -27,9 +27,21 @@ namespace MatchEngine
         }
 
         public DbSet<OrderCommandEntity> OrderCommands => Set<OrderCommandEntity>();
+        public DbSet<OrderBookCheckpointEntity> OrderBookCheckpoints => Set<OrderBookCheckpointEntity>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<OrderBookCheckpointEntity>(entity =>
+            {
+                entity.HasKey(checkpoint => checkpoint.Id);
+                entity.Property(checkpoint => checkpoint.PayloadJson).IsRequired();
+                entity.Property(checkpoint => checkpoint.PayloadHash).HasMaxLength(32).IsRequired();
+            });
+            modelBuilder.Entity<OrderCommandEntity>()
+                .HasIndex(command => command.SequenceNumber)
+                .HasDatabaseName("IX_OrderCommands_UnresolvedSubmit")
+                .IncludeProperties(command => command.ResultJson)
+                .HasFilter("[CommandType] = 1 AND [IdempotencyKey] IS NOT NULL AND [ResultJson] IS NULL");
             modelBuilder.Entity<OrderCommandEntity>()
                 .HasKey(command => command.SequenceNumber);
 

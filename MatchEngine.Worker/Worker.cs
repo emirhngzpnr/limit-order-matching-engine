@@ -60,7 +60,11 @@ public class Worker : BackgroundService
 
         var engine = await OrderEngine.StartAsync(
             store,
-            stoppingToken: stoppingToken);
+            stoppingToken: stoppingToken,
+            checkpointEveryCommands: _configuration.GetValue<int?>("EngineCheckpoint:EveryCommands") ?? 1000);
+
+        _logger.LogInformation("Recovery mode {Mode}: replayed {Commands} commands in {DurationMs} ms.",
+            engine.Recovery.Mode, engine.Recovery.CommandsReplayed, engine.Recovery.Duration.TotalMilliseconds);
 
         _started.TrySetResult();
 

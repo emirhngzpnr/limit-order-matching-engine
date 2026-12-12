@@ -1,11 +1,17 @@
 using MatchEngine;
 using MatchEngine.Api.Hosting;
+using MatchEngine.Runtime;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 using MatchEngine.Api.Errors;
 using OpenTelemetry.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddOptions<EngineCheckpointOptions>()
+    .BindConfiguration("EngineCheckpoint")
+    .Validate(options => options.EveryCommands >= 0, "EngineCheckpoint:EveryCommands must not be negative.")
+    .ValidateOnStart();
 
 builder.Services.AddOptions<HostOptions>()
     .BindConfiguration("EngineHost")
@@ -90,6 +96,7 @@ builder.Services
         {
             "matchengine.request.processing.duration",
             "matchengine.request.wait.duration",
+            "matchengine.recovery.duration",
             "matchengine.persistence.operation.duration"
         };
 

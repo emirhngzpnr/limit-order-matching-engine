@@ -4,6 +4,7 @@ using MatchEngine.Persistence;
 using MatchEngine.Runtime;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace MatchEngine.CrashProbe;
 
@@ -15,7 +16,7 @@ internal static class Program
         try
         {
             if (args.Length != 1 ||
-                args[0] is not ("AfterAppend" or "BeforeSaveResult" or "RecoverAndRetry"))
+                args[0] is not ("AfterAppend" or "BeforeSaveResult" or "RecoverAndRetry" or "DuringCheckpoint" or "AfterCheckpoint"))
             {
                 throw new ArgumentException("Unknown probe mode.");
             }
@@ -35,8 +36,9 @@ internal static class Program
                 ?? throw new InvalidOperationException("Missing test command."))
                 ?? throw new InvalidOperationException("Invalid test command.");
 
-            var options = new DbContextOptionsBuilder<MatchEngineDbContext>()
-                .UseSqlServer(connectionString).Options;
+            var optionsBuilder = new DbContextOptionsBuilder<MatchEngineDbContext>().UseSqlServer(connectionString);
+            if (args[0] == "DuringCheckpoint") optionsBuilder.AddInterceptors(new UncommittedCheckpointGate());
+            var options = optionsBuilder.Options;
             await using var context = new MatchEngineDbContext(options);
             var store = new SqlOrderCommandStore(context);
 
@@ -59,6 +61,7 @@ internal static class Program
                         BeforeRetry = beforeRetry,
                         RetryResult = retryResult,
                         AfterRetry = afterRetry,
+                        Recovery = engine.Recovery,
                         StoppedCleanly = engine.Completion.IsCompletedSuccessfully
                     }));
                 }
@@ -70,7 +73,7 @@ internal static class Program
             }
 
             var gate = new CrashBoundaryStore(store, command.OrderId, args[0]);
-            var crashEngine = await OrderEngine.StartAsync(gate, batchSize: 1);
+            var crashEngine = await OrderEngine.StartAsync(gate, batchSize: 1, checkpointEveryCommands: 1);
             await crashEngine.SubmitAsync(command);
             // The parent must kill this process while the boundary is blocked.
             throw new InvalidOperationException("Crash boundary was not reached.");
@@ -86,20 +89,35 @@ internal static class Program
     private sealed class CrashBoundaryStore(
         IIdempotentOrderCommandStore inner,
         Guid targetOrderId,
-        string mode) : IIdempotentOrderCommandStore, IOrderEngineOwnership
+        string mode) : IIdempotentOrderCommandStore, IOrderEngineOwnership, IOrderCheckpointStore
     {
         public ValueTask<IAsyncDisposable> AcquireOwnershipAsync(CancellationToken cancellationToken = default)
             => ((IOrderEngineOwnership)inner).AcquireOwnershipAsync(cancellationToken);
 
-        public async Task AppendAsync(OrderCommand command)
+        public Task AppendAsync(OrderCommand command) => AppendSequencedAsync(command);
+
+        public async Task<long> AppendSequencedAsync(OrderCommand command)
         {
-            await inner.AppendAsync(command);
+            var sequence = await ((IOrderCheckpointStore)inner).AppendSequencedAsync(command);
             if (mode == "AfterAppend" &&
                 command is SubmitOrderCommand submit && submit.OrderId == targetOrderId)
             {
                 await WaitForTerminationAsync(mode);
             }
+            return sequence;
         }
+
+        public async Task SaveCheckpointAsync(OrderBookCheckpoint checkpoint)
+        {
+            await ((IOrderCheckpointStore)inner).SaveCheckpointAsync(checkpoint);
+            if (mode == "AfterCheckpoint") await WaitForTerminationAsync(mode);
+        }
+
+        public Task<IReadOnlyList<StoredOrderBookCheckpoint>> ReadCheckpointBatchAsync(long beforeId, int batchSize)
+            => ((IOrderCheckpointStore)inner).ReadCheckpointBatchAsync(beforeId, batchSize);
+
+        public Task<bool> IsCheckpointBoundarySafeAsync(long sequenceNumber)
+            => ((IOrderCheckpointStore)inner).IsCheckpointBoundarySafeAsync(sequenceNumber);
 
         public async Task SaveSubmitResultAsync(Guid key, SubmitOrderResult result)
         {
@@ -125,6 +143,35 @@ internal static class Program
             await Console.Out.FlushAsync();
             await new TaskCompletionSource<bool>(
                 TaskCreationOptions.RunContinuationsAsynchronously).Task;
+        }
+    }
+
+    // Test-only explicit transaction: pause after checkpoint INSERT but before COMMIT.
+    private sealed class UncommittedCheckpointGate : SaveChangesInterceptor
+    {
+        private bool _checkpoint;
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var context = (MatchEngineDbContext)eventData.Context!;
+            if (context.ChangeTracker.Entries<OrderBookCheckpointEntity>().Any(entry => entry.State == EntityState.Added))
+            {
+                await context.Database.BeginTransactionAsync(cancellationToken);
+                _checkpoint = true;
+            }
+            return result;
+        }
+
+        public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData,
+            int result, CancellationToken cancellationToken = default)
+        {
+            if (_checkpoint)
+            {
+                Console.WriteLine("CRASH_READY:DuringCheckpoint");
+                await Console.Out.FlushAsync();
+                await new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task;
+            }
+            return result;
         }
     }
 }

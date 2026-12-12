@@ -11,19 +11,23 @@ public sealed class OrderEngine
 
     private OrderEngine(
         IOrderCommandStore store,
-        OrderBook book,
+        RecoveredOrderBook recovered,
         int capacity,
         TimeSpan? admissionTimeout,
         int maxPendingAdmissions,
-        IAsyncDisposable? ownership)
+        IAsyncDisposable? ownership,
+        int checkpointEveryCommands)
     {
-        var processor = new OrderCommandProcessor(store, book);
+        Recovery = recovered.Statistics;
+        var processor = new OrderCommandProcessor(store, recovered.Book,
+            checkpointEveryCommands, recovered.LastAppliedSequenceNumber);
 
         _queue = new OrderCommandQueue(processor, capacity, admissionTimeout, maxPendingAdmissions);
         _consumerTask = RunAndReleaseAsync(ownership);
     }
 
     public Task Completion => _consumerTask;
+    public RecoveryStatistics Recovery { get; }
 
     public static async Task<OrderEngine> StartAsync(
         IOrderCommandStore store,
@@ -31,9 +35,13 @@ public sealed class OrderEngine
         int batchSize = 1000,
         CancellationToken stoppingToken = default,
         TimeSpan? admissionTimeout = null,
-        int maxPendingAdmissions = 100)
+        int maxPendingAdmissions = 100,
+        int checkpointEveryCommands = 0)
     {
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentOutOfRangeException.ThrowIfNegative(checkpointEveryCommands);
+        if (checkpointEveryCommands > 0 && store is not IOrderCheckpointStore)
+            throw new ArgumentException("Configured checkpointing requires a checkpoint-capable store.");
 
         if (capacity <= 0)
         {
@@ -56,10 +64,11 @@ public sealed class OrderEngine
                 ownership = await owner.AcquireOwnershipAsync(stoppingToken);
 
             var recovery = new OrderBookRecovery(store);
-            var book = await recovery.RestoreAsync(batchSize);
+            var recovered = await recovery.RestoreStateAsync(batchSize);
             stoppingToken.ThrowIfCancellationRequested();
 
-            return new OrderEngine(store, book, capacity, resolvedAdmissionTimeout, maxPendingAdmissions, ownership);
+            return new OrderEngine(store, recovered, capacity, resolvedAdmissionTimeout, maxPendingAdmissions,
+                ownership, checkpointEveryCommands);
         }
         catch
         {

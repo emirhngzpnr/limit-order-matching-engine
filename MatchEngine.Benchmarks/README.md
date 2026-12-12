@@ -1,6 +1,6 @@
 # Core performance benchmarks
 
-BenchmarkDotNet scenarios for the in-memory matching engine. This project references only `MatchEngine`; SQL persistence, command queueing, idempotency processing, HTTP and telemetry are outside the measurements.
+The existing BenchmarkDotNet scenarios measure the in-memory matching core; SQL persistence, command queueing and HTTP remain outside those measurements. A separate opt-in SQL checkpoint study now also references Persistence/Runtime, reusing existing dependencies. See [durable checkpoint measurements and reproduction](../docs/durable-checkpoints.md#actual-measurements). It does not run during normal BenchmarkDotNet commands.
 
 ## Run
 

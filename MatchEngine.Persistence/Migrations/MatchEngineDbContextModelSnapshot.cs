@@ -22,6 +22,37 @@ namespace MatchEngine.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("MatchEngine.Persistence.OrderBookCheckpointEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("FormatVersion")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varbinary(32)");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("SequenceNumber")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("OrderBookCheckpoints");
+                });
+
             modelBuilder.Entity("MatchEngine.Persistence.OrderCommandEntity", b =>
                 {
                     b.Property<long>("SequenceNumber")
@@ -56,6 +87,11 @@ namespace MatchEngine.Persistence.Migrations
                     b.HasIndex("IdempotencyKey")
                         .IsUnique()
                         .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("SequenceNumber")
+                        .HasDatabaseName("IX_OrderCommands_UnresolvedSubmit")
+                        .HasFilter("[CommandType] = 1 AND [IdempotencyKey] IS NOT NULL AND [ResultJson] IS NULL")
+                        .HasAnnotation("SqlServer:Include", new[] { "ResultJson" });
 
                     b.ToTable("OrderCommands");
                 });

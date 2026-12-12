@@ -30,4 +30,10 @@ internal static class PersistenceMetrics
             duration.TotalSeconds,
             tags);
     }
+
+    private static readonly Histogram<double> RecoveryDuration = Meter.CreateHistogram<double>(
+        "matchengine.recovery.duration", "s", "Journal recovery duration, including checkpoint selection and replay.");
+
+    internal static void RecordRecovery(string mode, string outcome, TimeSpan duration) =>
+        RecoveryDuration.Record(duration.TotalSeconds, new TagList { { "mode", mode }, { "outcome", outcome } });
 }

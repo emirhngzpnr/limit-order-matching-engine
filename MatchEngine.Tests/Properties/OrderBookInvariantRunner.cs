@@ -146,6 +146,15 @@ internal static class OrderBookInvariantRunner
                 var limited = book.GetSnapshot(limit);
                 SameOrders(buys.Take(limit).ToArray(), limited.BuyOrders.Select(OrderValue.From).ToArray(), "limited_buys");
                 SameOrders(sells.Take(limit).ToArray(), limited.SellOrders.Select(OrderValue.From).ToArray(), "limited_sells");
+                if (step % 17 == 0)
+                {
+                    // Continue replay from restored resting state, including subsequent fills/FIFO.
+                    replay = OrderBook.RestoreCheckpoint(book.ExportCheckpoint(step + 1, DateTimeOffset.UnixEpoch));
+                    SameOrders(buys, replay.GetBuyOrders().Select(OrderValue.From).ToArray(), "checkpoint_buys");
+                    SameOrders(sells, replay.GetSellOrders().Select(OrderValue.From).ToArray(), "checkpoint_sells");
+                    OrderBookStructure.Verify(replay,
+                        (condition, detail) => Require(condition, "checkpoint_index_levels", detail));
+                }
             }
 
             // Exercise both bulk and incremental replay APIs, including a nonempty prefix.

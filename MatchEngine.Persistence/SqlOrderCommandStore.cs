@@ -6,7 +6,7 @@ using MatchEngine.Persistence.Diagnostics;
 
 namespace MatchEngine.Persistence
 {
-    public class SqlOrderCommandStore: IIdempotentOrderCommandStore, IOrderEngineOwnership
+    public class SqlOrderCommandStore: IIdempotentOrderCommandStore, IOrderEngineOwnership, IOrderCheckpointStore
     {
         private readonly MatchEngineDbContext _context;
         private SqlJournalOwnership? _ownership;
@@ -32,9 +32,13 @@ namespace MatchEngine.Persistence
             _ownership.EnsureOwned();
         }
         
-        public async Task AppendAsync(OrderCommand command)
+        public Task AppendAsync(OrderCommand command) => AppendSequencedAsync(command);
+
+        public async Task<long> AppendSequencedAsync(OrderCommand command)
         {
             EnsureSessionUsable();
+            if (_ownership is not null && _context.Database.CurrentTransaction is not null)
+                throw new InvalidOperationException("Engine appends cannot use a caller-owned transaction.");
             OrderCommandEntity entity;
             switch (command)
             {
@@ -76,6 +80,51 @@ namespace MatchEngine.Persistence
             }
 
             _context.Entry(entity).State = EntityState.Detached;
+            return entity.SequenceNumber;
+        }
+
+        public async Task<bool> IsCheckpointBoundarySafeAsync(long sequenceNumber)
+        {
+            EnsureSessionUsable();
+            if (sequenceNumber <= 0) return false;
+            return await _context.OrderCommands.AnyAsync(row => row.SequenceNumber == sequenceNumber)
+                && !await _context.OrderCommands.AnyAsync(row => row.SequenceNumber <= sequenceNumber
+                    && row.CommandType == OrderCommandType.Submit && row.IdempotencyKey != null && row.ResultJson == null);
+        }
+
+        public async Task SaveCheckpointAsync(OrderBookCheckpoint checkpoint)
+        {
+            EnsureSessionUsable();
+            if (_ownership is null) throw new InvalidOperationException("Checkpoint writes require an engine ownership session.");
+            if (_context.Database.CurrentTransaction is not null)
+                throw new InvalidOperationException("Checkpoint writes cannot use a caller-owned transaction.");
+            var started = Stopwatch.GetTimestamp();
+            var outcome = "error";
+            try
+            {
+                var (json, hash) = OrderBookCheckpointSerializer.Serialize(checkpoint);
+                if (!await IsCheckpointBoundarySafeAsync(checkpoint.LastAppliedSequenceNumber))
+                    throw new InvalidOperationException("Checkpoint boundary is absent or contains an unresolved idempotency result.");
+                var entity = new OrderBookCheckpointEntity(checkpoint, json, hash);
+                _context.OrderBookCheckpoints.Add(entity);
+                _context.JournalWriteRequested = true;
+                try { await _context.SaveChangesAsync(); }
+                finally { _context.JournalWriteRequested = false; }
+                _context.Entry(entity).State = EntityState.Detached;
+                outcome = "success";
+            }
+            finally { PersistenceMetrics.RecordOperation("save_checkpoint", outcome, Stopwatch.GetElapsedTime(started)); }
+        }
+
+        public async Task<IReadOnlyList<StoredOrderBookCheckpoint>> ReadCheckpointBatchAsync(long beforeId, int batchSize)
+        {
+            EnsureSessionUsable();
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(beforeId);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
+            return await _context.OrderBookCheckpoints.AsNoTracking().Where(row => row.Id < beforeId)
+                .OrderByDescending(row => row.Id).Take(batchSize)
+                .Select(row => new StoredOrderBookCheckpoint(row.Id, row.SequenceNumber, row.FormatVersion,
+                    row.CreatedAtUtc, row.PayloadJson, row.PayloadHash)).ToArrayAsync();
         }
 
         public async Task<IReadOnlyList<StoredOrderCommand>> ReadBatchAsync(

@@ -18,6 +18,8 @@ Sources: [Windows runner image](https://github.com/actions/runner-images/blob/ma
 
 ## Local execution
 
+For durable checkpoint state, incremental/full replay equivalence, corruption fallback and process termination during checkpoint INSERT/COMMIT, see [durable checkpoints](../docs/durable-checkpoints.md). SQL tests apply the new migration to isolated databases. Existing invariant tests also continue from restored checkpoint state.
+
 For SQL single-writer session ownership, API/Worker contention, ownership-loss rejection and process-termination coverage, see [SQL journal ownership](../docs/sql-journal-ownership.md). `SqlJournalOwnershipTests` requires disposable-database and SQL `KILL` privileges; `EngineOwnershipLifecycleTests` requires no SQL. Existing crash tests also verify exclusion while the child is paused.
 
 For deterministic model-based order book properties, replay invariants, seed reproduction and counterexample shrinking, see [order book property tests](../docs/order-book-properties.md). Run only `OrderBookPropertyTests` without SQL; these supplement the existing example and integration suites.

@@ -1,94 +1,93 @@
-﻿namespace MatchEngine.Persistence;
+using System.Diagnostics;
+using MatchEngine.Persistence.Diagnostics;
+using MatchEngine.Persistence.Serialization;
 
-public class OrderBookRecovery
+namespace MatchEngine.Persistence;
+
+public class OrderBookRecovery(IOrderCommandStore store)
 {
-    private readonly IOrderCommandStore _store;
+    public async Task<OrderBook> RestoreAsync(int batchSize = 1000) =>
+        (await RestoreStateAsync(batchSize)).Book;
 
-    public OrderBookRecovery(IOrderCommandStore  store)
+    public async Task<RecoveredOrderBook> RestoreStateAsync(int batchSize = 1000, bool useCheckpoints = true)
     {
-        _store = store;
-    }
-
-    public async Task<OrderBook> RestoreAsync(int batchSize = 1000)
-    {
-        if (batchSize <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(batchSize));
-        }
-
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
         var book = new OrderBook();
-        long lastSequenceNumber = 0;
-
-        while (true)
+        long lastSequence = 0;
+        long checkpointSequence = 0;
+        long replayed = 0;
+        var rejected = 0;
+        var started = Stopwatch.GetTimestamp();
+        var outcome = "error";
+        var mode = "full";
+        try
         {
-            var batch = await _store.ReadBatchAsync(
-                lastSequenceNumber,
-                batchSize);
-
-            if (batch.Count == 0)
+            if (useCheckpoints && store is IOrderCheckpointStore checkpoints)
             {
-                break;
+                var beforeId = long.MaxValue;
+                var found = false;
+                while (!found)
+                {
+                    // A payload contains the entire book; do not prefetch many large payloads.
+                    var candidates = await checkpoints.ReadCheckpointBatchAsync(beforeId, 1);
+                    if (candidates.Count == 0) break;
+                    foreach (var candidate in candidates)
+                    {
+                        if (candidate.Id <= 0 || candidate.Id >= beforeId)
+                            throw new InvalidOperationException("Checkpoint pagination did not advance.");
+                        beforeId = candidate.Id;
+                        if (!OrderBookCheckpointSerializer.TryDeserialize(candidate, out var checkpoint)
+                            || !await checkpoints.IsCheckpointBoundarySafeAsync(candidate.SequenceNumber))
+                        {
+                            rejected++;
+                            continue;
+                        }
+                        book = OrderBook.RestoreCheckpoint(checkpoint!);
+                        lastSequence = checkpointSequence = checkpoint!.LastAppliedSequenceNumber;
+                        mode = "checkpoint";
+                        found = true;
+                        break;
+                    }
+                }
             }
-
-            foreach (var item in batch)
+            while (true)
             {
-                SubmitOrderResult? replayResult;
-                try
+                var batch = await store.ReadBatchAsync(lastSequence, batchSize);
+                if (batch.Count == 0) break;
+                foreach (var item in batch)
                 {
-                    replayResult = OrderReplay.ApplyCommand(book, item.Command);
-                }
-                catch (ArgumentException exception)
-                {
-                    // Stop at corrupt history; never skip commands or publish a partial book.
-                    throw new InvalidOperationException(
-                        $"Journal command at sequence {item.SequenceNumber} failed domain validation.",
-                        exception);
-                }
-
-                if (item.Command is not SubmitOrderCommand submit)
-                {
-                    continue;
-                }
-
-                if (submit.IdempotencyKey is not Guid key)
-                {
-                    continue;
-                }
-
-                if (item.Result is not null)
-                {
-                    if (item.Result.OrderId != submit.OrderId)
+                    if (item.SequenceNumber <= lastSequence)
+                        throw new InvalidOperationException("Journal sequence numbers must increase strictly.");
+                    SubmitOrderResult? replayResult;
+                    try { replayResult = OrderReplay.ApplyCommand(book, item.Command); }
+                    catch (ArgumentException exception)
                     {
                         throw new InvalidOperationException(
-                            "Kaydedilmiş sonuç ile komutun emir kimliği uyuşmuyor.");
+                            $"Journal command at sequence {item.SequenceNumber} failed domain validation.", exception);
                     }
-
-                    // İlk sonuç korunmalı; tekrar yazma.
-                    continue;
+                    if (item.Command is SubmitOrderCommand { IdempotencyKey: Guid key } submit)
+                    {
+                        if (item.Result is not null)
+                        {
+                            if (item.Result.OrderId != submit.OrderId)
+                                throw new InvalidOperationException("Saved result does not match its command's order ID.");
+                        }
+                        else
+                        {
+                            if (store is not IIdempotentOrderCommandStore idempotentStore || replayResult is null)
+                                throw new InvalidOperationException("Recovery requires idempotent result persistence.");
+                            await idempotentStore.SaveSubmitResultAsync(key, replayResult);
+                        }
+                    }
+                    // Advance only after application and required result persistence succeed.
+                    lastSequence = item.SequenceNumber;
+                    replayed++;
                 }
-
-                if (_store is not IIdempotentOrderCommandStore idempotentStore)
-                {
-                    throw new InvalidOperationException(
-                        "Eksik sonuçları tamamlamak için " +
-                        "idempotency destekleyen kayıt bileşeni gerekiyor.");
-                }
-
-                if (replayResult is null)
-                {
-                    throw new InvalidOperationException(
-                        "Gönderme komutunun sonucu oluşturulamadı.");
-                }
-
-                await idempotentStore.SaveSubmitResultAsync(
-                    key,
-                    replayResult);
             }
-
-            lastSequenceNumber =
-                batch[batch.Count - 1].SequenceNumber;
+            outcome = "success";
+            return new RecoveredOrderBook(book, lastSequence, new RecoveryStatistics(
+                mode, checkpointSequence, replayed, rejected, Stopwatch.GetElapsedTime(started)));
         }
-
-        return book;
+        finally { PersistenceMetrics.RecordRecovery(mode, outcome, Stopwatch.GetElapsedTime(started)); }
     }
 }

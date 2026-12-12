@@ -4,14 +4,25 @@ public class OrderCommandProcessor
 {    private readonly OrderBook _book;
     private readonly IOrderCommandStore _store;
     private bool _requiresRecovery;
+    private readonly int _checkpointEveryCommands;
+    private long _lastAppliedSequenceNumber;
+    private int _commandsSinceCheckpoint;
     public bool RequiresRecovery => _requiresRecovery;
 
     public OrderCommandProcessor(
         IOrderCommandStore store,
-        OrderBook book)
+        OrderBook book,
+        int checkpointEveryCommands = 0,
+        long lastAppliedSequenceNumber = 0)
     {
         _store = store;
         _book = book;
+        ArgumentOutOfRangeException.ThrowIfNegative(checkpointEveryCommands);
+        ArgumentOutOfRangeException.ThrowIfNegative(lastAppliedSequenceNumber);
+        if (checkpointEveryCommands > 0 && store is not IOrderCheckpointStore)
+            throw new ArgumentException("Configured checkpointing requires a checkpoint-capable store.");
+        _checkpointEveryCommands = checkpointEveryCommands;
+        _lastAppliedSequenceNumber = lastAppliedSequenceNumber;
     }
 
     public async Task<SubmitOrderResult> SubmitAsync(
@@ -91,7 +102,7 @@ public class OrderCommandProcessor
 
         // Any failure from append onward may leave durable/in-memory state uncertain.
         _requiresRecovery = true;
-        await _store.AppendAsync(command);
+        var sequence = await AppendAsync(command);
 
         var trades = _book.Submit(order);
 
@@ -106,8 +117,8 @@ public class OrderCommandProcessor
                 result);
         }
 
+        await CompleteCommandAsync(sequence);
         _requiresRecovery = false;
-
         return result;
     }
 
@@ -124,13 +135,33 @@ public class OrderCommandProcessor
         _book.ValidateCancel(command.OrderId);
         _requiresRecovery = true;
 
-        await _store.AppendAsync(command);
+        var sequence = await AppendAsync(command);
 
         var cancelled = _book.Cancel(command.OrderId);
 
+        await CompleteCommandAsync(sequence);
         _requiresRecovery = false;
 
         return cancelled;
+    }
+
+    private async Task<long> AppendAsync(OrderCommand command)
+    {
+        if (_store is IOrderCheckpointStore sequenced) return await sequenced.AppendSequencedAsync(command);
+        await _store.AppendAsync(command);
+        return 0;
+    }
+
+    private async Task CompleteCommandAsync(long sequence)
+    {
+        if (_store is not IOrderCheckpointStore checkpoints) return;
+        if (sequence <= _lastAppliedSequenceNumber)
+            throw new InvalidOperationException("Journal append did not return an increasing committed sequence.");
+        _lastAppliedSequenceNumber = sequence;
+        if (_checkpointEveryCommands == 0 || ++_commandsSinceCheckpoint < _checkpointEveryCommands) return;
+        // The single consumer awaits export/save; no mutation may interleave with them.
+        await checkpoints.SaveCheckpointAsync(_book.ExportCheckpoint(sequence, DateTimeOffset.UtcNow));
+        _commandsSinceCheckpoint = 0;
     }
 
     public OrderBookSnapshot GetSnapshot(int limit)

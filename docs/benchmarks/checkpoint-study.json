@@ -1,0 +1,1815 @@
+{
+  "CapturedAtUtc": "2026-12-12T11:53:29.6640526+00:00",
+  "Framework": ".NET 10.0.15",
+  "OS": "Microsoft Windows 10.0.26300",
+  "LogicalProcessors": 16,
+  "Notes": "Sequential warm-cache local SQL experiment, not a latency guarantee. Recovery excludes ownership acquisition. Allocation is process-wide managed allocation, not peak/retained memory or SQL Server memory. Datasets are unkeyed, with constant active resting state. Matching includes channel, append and optional checkpoint; excludes HTTP. Seeding and correctness assertions are outside timed regions. Checkpoint write includes export, validation, serialization and SQL.",
+  "DataSets": [
+    {
+      "JournalCommands": 2100,
+      "ActiveOrders": 100,
+      "CheckpointSequence": 1900,
+      "TailCommands": 200,
+      "PayloadUtf8Bytes": 13923,
+      "CheckpointWrite": {
+        "Samples": 5,
+        "MeanMs": 2.3992,
+        "MedianMs": 1.8075,
+        "P95Ms": 5.1076,
+        "MeanAllocatedBytes": 130228.8,
+        "ReplayedCommands": 0
+      },
+      "FullRecovery": {
+        "Samples": 5,
+        "MeanMs": 18.81214,
+        "MedianMs": 18.7208,
+        "P95Ms": 22.6856,
+        "MeanAllocatedBytes": 2107579.2,
+        "ReplayedCommands": 2100
+      },
+      "IncrementalRecovery": {
+        "Samples": 5,
+        "MeanMs": 4.66772,
+        "MedianMs": 4.8989,
+        "P95Ms": 5.0034,
+        "MeanAllocatedBytes": 504128,
+        "ReplayedCommands": 200
+      },
+      "Matching": [
+        {
+          "EveryCommands": 0,
+          "MatchedRequest": {
+            "Samples": 50,
+            "MeanMs": 0.752804,
+            "MedianMs": 0.7149,
+            "P95Ms": 0.9719,
+            "MeanAllocatedBytes": 25197.44,
+            "ReplayedCommands": 0
+          },
+          "RawSamples": [
+            {
+              "Milliseconds": 0.8682,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7693,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6543,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.792,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.9483,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7149,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6886,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7196,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.9435,
+              "AllocatedBytes": 25696,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.258,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8169,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7024,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8468,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8824,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8803,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6611,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7009,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8105,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.281,
+              "AllocatedBytes": 26496,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7045,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7943,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8539,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7039,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6087,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.9719,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8735,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8024,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.9025,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8058,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6769,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6861,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6976,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.589,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5885,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6591,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5913,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7551,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7272,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6135,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6172,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5682,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5988,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6726,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5992,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5736,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5905,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6068,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6635,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8642,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7409,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            }
+          ]
+        },
+        {
+          "EveryCommands": 10,
+          "MatchedRequest": {
+            "Samples": 50,
+            "MeanMs": 1.031734,
+            "MedianMs": 0.6576,
+            "P95Ms": 2.8228,
+            "MeanAllocatedBytes": 50770.24,
+            "ReplayedCommands": 0
+          },
+          "RawSamples": [
+            {
+              "Milliseconds": 0.6384,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8491,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.695,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.578,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.8638,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5965,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5512,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6576,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.826,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.5568,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6829,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6971,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5826,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.648,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.507,
+              "AllocatedBytes": 165248,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5947,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5623,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6349,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6742,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.8228,
+              "AllocatedBytes": 166000,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5993,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6591,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5718,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6373,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2491,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5684,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.558,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6745,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6689,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2786,
+              "AllocatedBytes": 165248,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6092,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.75,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6717,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5714,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 3.8779,
+              "AllocatedBytes": 148384,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5774,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5867,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6543,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5732,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1275,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6433,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5756,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5705,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5788,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.563,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6213,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6629,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6846,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6896,
+              "AllocatedBytes": 25160,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.3139,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            }
+          ]
+        },
+        {
+          "EveryCommands": 1,
+          "MatchedRequest": {
+            "Samples": 50,
+            "MeanMs": 2.4758219999999995,
+            "MedianMs": 2.2672,
+            "P95Ms": 3.4731,
+            "MeanAllocatedBytes": 147891.84,
+            "ReplayedCommands": 0
+          },
+          "RawSamples": [
+            {
+              "Milliseconds": 2.1265,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.7199,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.6813,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2869,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.0734,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1205,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.0797,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.5255,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.0345,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2545,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1899,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.5084,
+              "AllocatedBytes": 147856,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2677,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.4201,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1633,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.076,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.7212,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2144,
+              "AllocatedBytes": 148384,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1357,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1513,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 3.0006,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.0924,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2466,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2259,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.0942,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1281,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.3024,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.142,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1898,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1553,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2672,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1837,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.5799,
+              "AllocatedBytes": 147856,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 3.333,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.6327,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.0825,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 4.8351,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 3.8122,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 3.4731,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 3.0691,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.6726,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 3.0992,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.4639,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.8219,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.466,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.7626,
+              "AllocatedBytes": 148384,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.258,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.3186,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.1205,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 2.2113,
+              "AllocatedBytes": 147872,
+              "ReplayedCommands": 0
+            }
+          ]
+        }
+      ],
+      "RawCheckpointWrites": [
+        {
+          "Milliseconds": 5.1076,
+          "AllocatedBytes": 124464,
+          "ReplayedCommands": 0
+        },
+        {
+          "Milliseconds": 1.858,
+          "AllocatedBytes": 140064,
+          "ReplayedCommands": 0
+        },
+        {
+          "Milliseconds": 1.8075,
+          "AllocatedBytes": 122640,
+          "ReplayedCommands": 0
+        },
+        {
+          "Milliseconds": 1.7143,
+          "AllocatedBytes": 123208,
+          "ReplayedCommands": 0
+        },
+        {
+          "Milliseconds": 1.5086,
+          "AllocatedBytes": 140768,
+          "ReplayedCommands": 0
+        }
+      ],
+      "RawFullRecovery": [
+        {
+          "Milliseconds": 15.0426,
+          "AllocatedBytes": 2106680,
+          "ReplayedCommands": 2100
+        },
+        {
+          "Milliseconds": 21.4802,
+          "AllocatedBytes": 2107808,
+          "ReplayedCommands": 2100
+        },
+        {
+          "Milliseconds": 16.1315,
+          "AllocatedBytes": 2106680,
+          "ReplayedCommands": 2100
+        },
+        {
+          "Milliseconds": 18.7208,
+          "AllocatedBytes": 2106680,
+          "ReplayedCommands": 2100
+        },
+        {
+          "Milliseconds": 22.6856,
+          "AllocatedBytes": 2110048,
+          "ReplayedCommands": 2100
+        }
+      ],
+      "RawIncrementalRecovery": [
+        {
+          "Milliseconds": 4.9968,
+          "AllocatedBytes": 558576,
+          "ReplayedCommands": 200
+        },
+        {
+          "Milliseconds": 4.8989,
+          "AllocatedBytes": 434568,
+          "ReplayedCommands": 200
+        },
+        {
+          "Milliseconds": 4.3663,
+          "AllocatedBytes": 534072,
+          "ReplayedCommands": 200
+        },
+        {
+          "Milliseconds": 4.0732,
+          "AllocatedBytes": 434720,
+          "ReplayedCommands": 200
+        },
+        {
+          "Milliseconds": 5.0034,
+          "AllocatedBytes": 558704,
+          "ReplayedCommands": 200
+        }
+      ]
+    },
+    {
+      "JournalCommands": 21000,
+      "ActiveOrders": 1000,
+      "CheckpointSequence": 19000,
+      "TailCommands": 2000,
+      "PayloadUtf8Bytes": 139023,
+      "CheckpointWrite": {
+        "Samples": 5,
+        "MeanMs": 7.17534,
+        "MedianMs": 7.0807,
+        "P95Ms": 7.6322,
+        "MeanAllocatedBytes": 994798.4,
+        "ReplayedCommands": 0
+      },
+      "FullRecovery": {
+        "Samples": 5,
+        "MeanMs": 157.90357999999998,
+        "MedianMs": 162.7759,
+        "P95Ms": 166.0757,
+        "MeanAllocatedBytes": 20725824,
+        "ReplayedCommands": 21000
+      },
+      "IncrementalRecovery": {
+        "Samples": 5,
+        "MeanMs": 31.4192,
+        "MedianMs": 26.976,
+        "P95Ms": 47.9186,
+        "MeanAllocatedBytes": 4502918.4,
+        "ReplayedCommands": 2000
+      },
+      "Matching": [
+        {
+          "EveryCommands": 0,
+          "MatchedRequest": {
+            "Samples": 50,
+            "MeanMs": 0.954,
+            "MedianMs": 0.8786,
+            "P95Ms": 1.3723,
+            "MeanAllocatedBytes": 24568,
+            "ReplayedCommands": 0
+          },
+          "RawSamples": [
+            {
+              "Milliseconds": 0.8357,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.1471,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8116,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8294,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8695,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.4573,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.1253,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.0539,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.0548,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.3305,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.9002,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.789,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.3723,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.0359,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.909,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.1369,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8823,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.9142,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8689,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8907,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.0484,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8786,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.0111,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6869,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8181,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7501,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.9345,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8617,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.798,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8343,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.881,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.9311,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7296,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.1704,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7173,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5777,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7363,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 3.1243,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8802,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8428,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6631,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8431,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7727,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8597,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7723,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7265,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 1.1367,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.9609,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8258,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7123,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            }
+          ]
+        },
+        {
+          "EveryCommands": 10,
+          "MatchedRequest": {
+            "Samples": 50,
+            "MeanMs": 3.7170159999999997,
+            "MedianMs": 0.7003,
+            "P95Ms": 7.8819,
+            "MeanAllocatedBytes": 181806.88,
+            "ReplayedCommands": 0
+          },
+          "RawSamples": [
+            {
+              "Milliseconds": 0.8103,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7023,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6379,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6787,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.8788,
+              "AllocatedBytes": 760264,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8274,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6978,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6926,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6131,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.2504,
+              "AllocatedBytes": 1274536,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8386,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6179,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.5958,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6179,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 95.671,
+              "AllocatedBytes": 759744,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7387,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7779,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6479,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7266,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.3349,
+              "AllocatedBytes": 758824,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6913,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6777,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6382,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6203,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.8477,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7003,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6109,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7026,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.8548,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.6494,
+              "AllocatedBytes": 758824,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6388,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6548,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6453,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6371,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.8819,
+              "AllocatedBytes": 759736,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7642,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7658,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7448,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6991,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.9047,
+              "AllocatedBytes": 759344,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7186,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6886,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6792,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6662,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.0712,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.7358,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.64,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6967,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 0.6629,
+              "AllocatedBytes": 24568,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.6054,
+              "AllocatedBytes": 759744,
+              "ReplayedCommands": 0
+            }
+          ]
+        },
+        {
+          "EveryCommands": 1,
+          "MatchedRequest": {
+            "Samples": 50,
+            "MeanMs": 6.832364000000002,
+            "MedianMs": 6.2555,
+            "P95Ms": 12.6587,
+            "MeanAllocatedBytes": 946009.12,
+            "ReplayedCommands": 0
+          },
+          "RawSamples": [
+            {
+              "Milliseconds": 6.7944,
+              "AllocatedBytes": 1274536,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.7451,
+              "AllocatedBytes": 1275456,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.7726,
+              "AllocatedBytes": 764432,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.9214,
+              "AllocatedBytes": 1275592,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.0123,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.7594,
+              "AllocatedBytes": 769112,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.5872,
+              "AllocatedBytes": 1275072,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.7093,
+              "AllocatedBytes": 761824,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.7196,
+              "AllocatedBytes": 759744,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 8.9352,
+              "AllocatedBytes": 768592,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.9232,
+              "AllocatedBytes": 1276112,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 14.588,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.2956,
+              "AllocatedBytes": 1275072,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.5893,
+              "AllocatedBytes": 1276120,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.3237,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.9169,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.5521,
+              "AllocatedBytes": 758824,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.6604,
+              "AllocatedBytes": 1275584,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 14.5863,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 12.6587,
+              "AllocatedBytes": 758824,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.9083,
+              "AllocatedBytes": 766768,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.0806,
+              "AllocatedBytes": 1275584,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.108,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 8.8934,
+              "AllocatedBytes": 758840,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.2555,
+              "AllocatedBytes": 1283968,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.3917,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.4403,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.4378,
+              "AllocatedBytes": 1275072,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.8366,
+              "AllocatedBytes": 1276504,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.3771,
+              "AllocatedBytes": 760264,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.2146,
+              "AllocatedBytes": 759344,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.9037,
+              "AllocatedBytes": 759344,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.3337,
+              "AllocatedBytes": 1276104,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.1492,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.0599,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.2066,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.9401,
+              "AllocatedBytes": 1276104,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.4262,
+              "AllocatedBytes": 758304,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.2516,
+              "AllocatedBytes": 1275992,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 8.1791,
+              "AllocatedBytes": 770624,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.2365,
+              "AllocatedBytes": 758648,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.0265,
+              "AllocatedBytes": 1274104,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.0544,
+              "AllocatedBytes": 758408,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.9196,
+              "AllocatedBytes": 1275688,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 4.8342,
+              "AllocatedBytes": 1276080,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.071,
+              "AllocatedBytes": 757872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 7.683,
+              "AllocatedBytes": 766064,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 5.8521,
+              "AllocatedBytes": 757872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.4087,
+              "AllocatedBytes": 757872,
+              "ReplayedCommands": 0
+            },
+            {
+              "Milliseconds": 6.0875,
+              "AllocatedBytes": 758792,
+              "ReplayedCommands": 0
+            }
+          ]
+        }
+      ],
+      "RawCheckpointWrites": [
+        {
+          "Milliseconds": 6.7878,
+          "AllocatedBytes": 1529560,
+          "ReplayedCommands": 0
+        },
+        {
+          "Milliseconds": 7.0807,
+          "AllocatedBytes": 733968,
+          "ReplayedCommands": 0
+        },
+        {
+          "Milliseconds": 6.9876,
+          "AllocatedBytes": 1242528,
+          "ReplayedCommands": 0
+        },
+        {
+          "Milliseconds": 7.3884,
+          "AllocatedBytes": 733968,
+          "ReplayedCommands": 0
+        },
+        {
+          "Milliseconds": 7.6322,
+          "AllocatedBytes": 733968,
+          "ReplayedCommands": 0
+        }
+      ],
+      "RawFullRecovery": [
+        {
+          "Milliseconds": 166.0757,
+          "AllocatedBytes": 20725944,
+          "ReplayedCommands": 21000
+        },
+        {
+          "Milliseconds": 150.1829,
+          "AllocatedBytes": 20725800,
+          "ReplayedCommands": 21000
+        },
+        {
+          "Milliseconds": 162.7759,
+          "AllocatedBytes": 20725856,
+          "ReplayedCommands": 21000
+        },
+        {
+          "Milliseconds": 146.6607,
+          "AllocatedBytes": 20725856,
+          "ReplayedCommands": 21000
+        },
+        {
+          "Milliseconds": 163.8227,
+          "AllocatedBytes": 20725664,
+          "ReplayedCommands": 21000
+        }
+      ],
+      "RawIncrementalRecovery": [
+        {
+          "Milliseconds": 47.9186,
+          "AllocatedBytes": 4926384,
+          "ReplayedCommands": 2000
+        },
+        {
+          "Milliseconds": 31.1119,
+          "AllocatedBytes": 5179152,
+          "ReplayedCommands": 2000
+        },
+        {
+          "Milliseconds": 26.599,
+          "AllocatedBytes": 3614952,
+          "ReplayedCommands": 2000
+        },
+        {
+          "Milliseconds": 24.4905,
+          "AllocatedBytes": 3613944,
+          "ReplayedCommands": 2000
+        },
+        {
+          "Milliseconds": 26.976,
+          "AllocatedBytes": 5180160,
+          "ReplayedCommands": 2000
+        }
+      ]
+    }
+  ]
+}

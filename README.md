@@ -14,6 +14,7 @@ This is a learning and portfolio project. It implements one logical order book a
 - POST retries with the same idempotency key and payload return the original result. A different payload with the same key produces HTTP 409.
 - A bounded channel serializes submissions, cancellations and snapshot queries. Concurrent HTTP callers share one consumer for this book.
 - SQL stores ordered commands and keyed submission results. Startup replays commands before readiness becomes available, completing missing keyed results during recovery.
+- Durable versioned checkpoints preserve complete resting state and FIFO; recovery restores a valid checkpoint and replays its journal suffix, with full-replay fallback.
 - SQL-backed startup acquires exclusive session ownership before recovery. API and Worker contend for the same journal lock; only one can start.
 - Cooperative shutdown closes admission and drains accepted requests. SQL/recovery failures that make state uncertain stop further processing.
 
@@ -190,7 +191,7 @@ Benchmark cycles often include reinsertion to keep book size constant; they are 
 
 ## Current limits and next milestones
 
-The journal currently replays from the beginning. Periodic durable checkpoints, retention and bounded startup time are not implemented. The API's `OrderSnapshot` is a read model, not a durable recovery checkpoint. The SQL command journal is application-level persistence, not a custom file-based WAL implementation.
+Recovery uses durable checkpoints and journal suffix replay, with full replay when no checkpoint is usable. API/Worker checkpoint cadence is configured through `EngineCheckpoint:EveryCommands` (default 1000; 0 disables new checkpoints). Apply the new migration before starting against an existing database. Journal/checkpoint retention, compaction and bounded startup time are not implemented. The limited API snapshot remains a read model. See [checkpoint safety, migration and measured costs](docs/durable-checkpoints.md). The SQL journal is application-level persistence, not a custom file-based WAL implementation.
 
 Clean shutdown/restart is integration-tested, including a capacity waiter rejected during shutdown and cancellation of the Host's wait while SQL is paused. Separate-process tests also kill the engine after command append and immediately before submission-result persistence, then start a fresh process to verify repair and retry safety. These selected boundaries do not simulate power loss, a SQL Server crash, interruption during a database commit, or HTTP delivery failures. The API respects the Host's cancellation token for waiting, but does not enforce a hard deadline on the engine's underlying SQL work or the OS process. Intermittent multi-second API delays observed in earlier load tests have not been conclusively explained or fixed.
 
@@ -198,7 +199,7 @@ Potential follow-up work, outside the current documented scope:
 
 1. Extend fault coverage to uncertain commits, failure during recovery and HTTP response-loss windows.
 2. Longer overload workloads and evidence-based tuning of admission limits; the recorded short overload probe uses deliberately reduced limits.
-3. Durable checkpoints to reduce replay time, with measured recovery cost.
+3. Workload-specific recovery/cadence tuning beyond the documented checkpoint measurements; retention requires a separate design.
 4. Instrument definitions and tick-size rules before adding multiple books, accounts or risk checks.
 
 Those items require their own requirements and tests. Multi-writer matching, replication/failover, balances, settlement, market orders and production deployment are not implemented. Exclusive SQL journal ownership prevents concurrent cooperating owners; it does not provide automatic failover.
