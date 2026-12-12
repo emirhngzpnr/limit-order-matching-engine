@@ -18,6 +18,8 @@ Sources: [Windows runner image](https://github.com/actions/runner-images/blob/ma
 
 ## Local execution
 
+For the poison-command validation/recovery behavior and historical-journal diagnostics, see [the design and verification note](../docs/poison-command-prevention.md). The new test groups are `SubmitValidationTests`, `PoisonCommandProcessorTests`, `PoisonCommandRuntimeTests` and `PoisonCommandSqlTests`; existing crash tests are unchanged.
+
 Run from the repository root, with `MATCHENGINE_SQL_CONNECTION` set in the same terminal. SQL integration tests create and remove uniquely named databases; the configured account must have the corresponding permissions. Keep real connection strings outside tracked files and avoid publishing raw test logs.
 
 ```powershell

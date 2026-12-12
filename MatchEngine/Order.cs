@@ -18,6 +18,11 @@ namespace MatchEngine
 
         public Order(Guid id, int quantity, int limitPrice, OrderSide side)
         {
+            if (id == Guid.Empty)
+            {
+                throw new ArgumentException("Order ID must not be empty.", nameof(id));
+            }
+
             if (quantity <= 0)
             {
                 throw new ArgumentOutOfRangeException(
@@ -28,6 +33,10 @@ namespace MatchEngine
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(limitPrice), "Limit fiyatı pozitif olmalıdır.");
+            }
+            if (side != OrderSide.Buy && side != OrderSide.Sell)
+            {
+                throw new ArgumentOutOfRangeException(nameof(side), "Unsupported order side.");
             }
             Id = id;
             Quantity = quantity;

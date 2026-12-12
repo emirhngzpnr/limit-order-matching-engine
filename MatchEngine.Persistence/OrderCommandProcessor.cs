@@ -31,12 +31,6 @@ public class OrderCommandProcessor
             command.LimitPrice,
             command.Side);
 
-        if (command.Side != OrderSide.Buy &&
-            command.Side != OrderSide.Sell)
-        {
-            throw new ArgumentOutOfRangeException(nameof(command.Side));
-        }
-
         var key = command.IdempotencyKey;
 
         var idempotentStore = _store as IIdempotentOrderCommandStore;
@@ -57,11 +51,10 @@ public class OrderCommandProcessor
             }
         }
 
-        // Bundan sonraki kayıt/uygulama hatalarında işlemeye devam etme.
-        _requiresRecovery = true;
-
         if (key.HasValue)
         {
+            // Lookup failures still require recovery. Successful retries bypass active-ID validation.
+            _requiresRecovery = true;
             var existingCommand = await idempotentStore!
                 .FindSubmitByIdempotencyKeyAsync(key.Value);
 
@@ -89,8 +82,15 @@ public class OrderCommandProcessor
 
                 return existingResult;
             }
+
+            _requiresRecovery = false;
         }
 
+        // The single consumer prevents book mutation between preflight and application.
+        _book.ValidateSubmit(order);
+
+        // Any failure from append onward may leave durable/in-memory state uncertain.
+        _requiresRecovery = true;
         await _store.AppendAsync(command);
 
         var trades = _book.Submit(order);
@@ -121,6 +121,7 @@ public class OrderCommandProcessor
 
         ArgumentNullException.ThrowIfNull(command);
 
+        _book.ValidateCancel(command.OrderId);
         _requiresRecovery = true;
 
         await _store.AppendAsync(command);

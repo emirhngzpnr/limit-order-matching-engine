@@ -17,22 +17,22 @@
         private readonly Dictionary<Guid, LinkedListNode<RestingOrder>>
             _ordersById = new();
 
-        public IReadOnlyList<Trade> Submit(Order order)
+        // Read-only preflight. Callers must serialize validation, persistence and application.
+        public void ValidateSubmit(Order order)
         {
             ArgumentNullException.ThrowIfNull(order);
-
-            if (order.Side != OrderSide.Buy &&
-                order.Side != OrderSide.Sell)
-            {
-                throw new ArgumentOutOfRangeException(nameof(order.Side));
-            }
-
+            // Immutable order values are validated by the Order constructor.
             if (_ordersById.ContainsKey(order.Id))
             {
                 throw new ArgumentException(
                     "Aynı kimlikle bekleyen bir emir zaten bulunuyor.",
                     nameof(order));
             }
+        }
+
+        public IReadOnlyList<Trade> Submit(Order order)
+        {
+            ValidateSubmit(order);
 
             bool isBuy = order.Side == OrderSide.Buy;
 
@@ -90,8 +90,17 @@
             return trades;
         }
 
+        public void ValidateCancel(Guid orderId)
+        {
+            if (orderId == Guid.Empty)
+            {
+                throw new ArgumentException("Order ID must not be empty.", nameof(orderId));
+            }
+        }
+
         public bool Cancel(Guid orderId)
         {
+            ValidateCancel(orderId);
             if (!_ordersById.TryGetValue(orderId, out var node))
             {
                 return false;

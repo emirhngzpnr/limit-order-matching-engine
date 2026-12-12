@@ -32,9 +32,18 @@ public class OrderBookRecovery
 
             foreach (var item in batch)
             {
-                var replayResult = OrderReplay.ApplyCommand(
-                    book,
-                    item.Command);
+                SubmitOrderResult? replayResult;
+                try
+                {
+                    replayResult = OrderReplay.ApplyCommand(book, item.Command);
+                }
+                catch (ArgumentException exception)
+                {
+                    // Stop at corrupt history; never skip commands or publish a partial book.
+                    throw new InvalidOperationException(
+                        $"Journal command at sequence {item.SequenceNumber} failed domain validation.",
+                        exception);
+                }
 
                 if (item.Command is not SubmitOrderCommand submit)
                 {
