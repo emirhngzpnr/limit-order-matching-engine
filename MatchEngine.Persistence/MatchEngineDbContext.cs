@@ -8,6 +8,19 @@ namespace MatchEngine
 {
     public class MatchEngineDbContext:DbContext
     {
+        internal SqlJournalOwnership? JournalOwnership { get; set; }
+        internal bool JournalWriteRequested { get; set; }
+        internal SqlJournalOwnership.WriteScope? PendingJournalWrite { get; set; }
+        private static readonly SqlJournalOwnershipInterceptor OwnershipInterceptor = new();
+        private static readonly SqlJournalConnectionInterceptor ConnectionInterceptor = new();
+        private static readonly SqlJournalSaveInterceptor SaveInterceptor = new();
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            optionsBuilder.AddInterceptors(OwnershipInterceptor, ConnectionInterceptor, SaveInterceptor);
+            base.OnConfiguring(optionsBuilder);
+        }
+
         public MatchEngineDbContext(DbContextOptions<MatchEngineDbContext> options) : base(options)
         {
 

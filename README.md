@@ -14,6 +14,7 @@ This is a learning and portfolio project. It implements one logical order book a
 - POST retries with the same idempotency key and payload return the original result. A different payload with the same key produces HTTP 409.
 - A bounded channel serializes submissions, cancellations and snapshot queries. Concurrent HTTP callers share one consumer for this book.
 - SQL stores ordered commands and keyed submission results. Startup replays commands before readiness becomes available, completing missing keyed results during recovery.
+- SQL-backed startup acquires exclusive session ownership before recovery. API and Worker contend for the same journal lock; only one can start.
 - Cooperative shutdown closes admission and drains accepted requests. SQL/recovery failures that make state uncertain stop further processing.
 
 Prices and quantities are positive `int` values. Prices currently use an application-defined integer unit; currency conversion, tick sizes, decimal scaling and instrument metadata are not implemented.
@@ -30,15 +31,16 @@ flowchart TD
     Processor --> Book[In-memory OrderBook]
     Journal --> Recovery[Startup replay]
     Recovery --> Book
+    Engine --> Ownership[Exclusive SQL session ownership]
+    Ownership --> Recovery
     Host[EngineHostedService] --> Engine
-    Host --> Recovery
 ```
 
 `EngineHostedService` owns the engine lifecycle and DbContext. It waits for recovery before publishing a ready engine. Controllers obtain that engine and submit requests through its queue; they do not mutate the book or write SQL directly.
 
 For a new keyed submission, the consumer validates immutable order values, checks for a previously recorded command, validates the new order against the active book, appends it to SQL, applies it to the in-memory book, and persists the result before returning it. A valid retry returns the saved result before active-ID validation, without applying the order again. Expected validation failures append nothing and leave the engine usable. Unexpected storage/application failures still require recovery. The journal and result are separate writes; recovery handles a recorded submission whose result is missing. See [poison-command prevention and corrupt-history diagnosis](docs/poison-command-prevention.md).
 
-The channel's single consumer is a concurrency boundary, not a dedicated OS thread. Continuations can run on different thread-pool threads. `OrderBook` itself is not independently thread-safe: access it through the engine. Run only one engine owner per journal; running API and Worker concurrently against the same journal is unsupported.
+The channel's single consumer is a concurrency boundary, not a dedicated OS thread. Continuations can run on different thread-pool threads. `OrderBook` itself is not independently thread-safe: access it through the engine. SQL session ownership enforces one cooperating engine per journal, including API/Worker contention. The ownership session also writes the journal; reconnect cannot resume a stale book. See [ownership guarantees, shutdown and operational limits](docs/sql-journal-ownership.md).
 
 ### Data structures
 
@@ -199,4 +201,4 @@ Potential follow-up work, outside the current documented scope:
 3. Durable checkpoints to reduce replay time, with measured recovery cost.
 4. Instrument definitions and tick-size rules before adding multiple books, accounts or risk checks.
 
-Those items require their own requirements and tests. Multi-instance journal ownership, replication/failover, balances, settlement, market orders and production deployment are not implemented.
+Those items require their own requirements and tests. Multi-writer matching, replication/failover, balances, settlement, market orders and production deployment are not implemented. Exclusive SQL journal ownership prevents concurrent cooperating owners; it does not provide automatic failover.

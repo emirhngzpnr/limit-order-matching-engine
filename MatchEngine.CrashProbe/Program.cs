@@ -86,8 +86,11 @@ internal static class Program
     private sealed class CrashBoundaryStore(
         IIdempotentOrderCommandStore inner,
         Guid targetOrderId,
-        string mode) : IIdempotentOrderCommandStore
+        string mode) : IIdempotentOrderCommandStore, IOrderEngineOwnership
     {
+        public ValueTask<IAsyncDisposable> AcquireOwnershipAsync(CancellationToken cancellationToken = default)
+            => ((IOrderEngineOwnership)inner).AcquireOwnershipAsync(cancellationToken);
+
         public async Task AppendAsync(OrderCommand command)
         {
             await inner.AppendAsync(command);

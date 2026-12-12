@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using MatchEngine.Persistence;
+using MatchEngine.Runtime;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,6 +44,15 @@ public class EngineCrashRecoveryTests
                         .WaitAsync(Timeout);
                     Assert.Equal("CRASH_READY:" + boundary, marker);
                     Assert.False(crashedProcess.HasExited);
+
+                    // The paused child still owns the journal. Only process termination may
+                    // make ownership available to the independent recovery process below.
+                    await using (var contender = new MatchEngineDbContext(options))
+                    {
+                        var ownershipFailure = await Assert.ThrowsAsync<SqlException>(() =>
+                            OrderEngine.StartAsync(new SqlOrderCommandStore(contender)));
+                        Assert.Equal(51001, ownershipFailure.Number);
+                    }
 
                     // Independently verify the crash window before terminating the process.
                     await using (var beforeCrash = new MatchEngineDbContext(options))

@@ -6,16 +6,35 @@ using MatchEngine.Persistence.Diagnostics;
 
 namespace MatchEngine.Persistence
 {
-    public class SqlOrderCommandStore: IIdempotentOrderCommandStore
+    public class SqlOrderCommandStore: IIdempotentOrderCommandStore, IOrderEngineOwnership
     {
         private readonly MatchEngineDbContext _context;
+        private SqlJournalOwnership? _ownership;
+        private int _ownershipRequested;
         public SqlOrderCommandStore(MatchEngineDbContext context)
         {
             _context = context;
         }
+
+        public async ValueTask<IAsyncDisposable> AcquireOwnershipAsync(CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Exchange(ref _ownershipRequested, 1) != 0)
+                throw new InvalidOperationException("A SQL store cannot be reused for another engine session.");
+            _ownership = await SqlJournalOwnership.AcquireAsync(_context, cancellationToken);
+            return _ownership;
+        }
+
+        private void EnsureSessionUsable()
+        {
+            if (Volatile.Read(ref _ownershipRequested) == 0) return;
+            if (_ownership is null)
+                throw new InvalidOperationException("SQL engine ownership was not acquired.");
+            _ownership.EnsureOwned();
+        }
         
         public async Task AppendAsync(OrderCommand command)
         {
+            EnsureSessionUsable();
             OrderCommandEntity entity;
             switch (command)
             {
@@ -32,14 +51,16 @@ namespace MatchEngine.Persistence
                         "Desteklenmeyen komut türü.",
                         nameof(command));
             }
-            _context.OrderCommands.Add(entity);
 
             string outcome = "error";
             long startedAt = Stopwatch.GetTimestamp();
 
             try
             {
-                await _context.SaveChangesAsync();
+                _context.OrderCommands.Add(entity);
+                _context.JournalWriteRequested = true;
+                try { await _context.SaveChangesAsync(); }
+                finally { _context.JournalWriteRequested = false; }
 
                 outcome = "success";
             }
@@ -61,6 +82,7 @@ namespace MatchEngine.Persistence
                                         long afterSequenceNumber,
                                         int batchSize)
         {
+            EnsureSessionUsable();
             if (afterSequenceNumber < 0)
             {
                 throw new ArgumentOutOfRangeException(
@@ -94,6 +116,7 @@ namespace MatchEngine.Persistence
         public async Task<SubmitOrderCommand?> FindSubmitByIdempotencyKeyAsync(
                                                             Guid idempotencyKey)
         {
+            EnsureSessionUsable();
             if (idempotencyKey == Guid.Empty)
             {
                 throw new ArgumentException(
@@ -129,6 +152,7 @@ namespace MatchEngine.Persistence
                             Guid idempotencyKey,
                             SubmitOrderResult result)
         {
+            EnsureSessionUsable();
             ArgumentNullException.ThrowIfNull(result);
 
             if (idempotencyKey == Guid.Empty)
@@ -151,6 +175,8 @@ namespace MatchEngine.Persistence
             {
                 var json = SubmitOrderResultSerializer.Serialize(result);
 
+                await using var write = await SqlJournalOwnership.EnterWriteAsync(_context);
+
                 var affectedRows = await _context.OrderCommands
                     .Where(command =>
                         command.IdempotencyKey == idempotencyKey &&
@@ -167,6 +193,8 @@ namespace MatchEngine.Persistence
                         "eşleşmedi veya sonuç daha önce kaydedildi.");
                 }
 
+                await write.CompleteAsync();
+
                 outcome = "success";
             }
             finally
@@ -180,6 +208,7 @@ namespace MatchEngine.Persistence
         public async Task<SubmitOrderResult?> FindSubmitResultByIdempotencyKeyAsync(
                                               Guid idempotencyKey)
         {
+            EnsureSessionUsable();
             if (idempotencyKey == Guid.Empty)
             {
                 throw new ArgumentException(

@@ -14,12 +14,13 @@ public sealed class OrderEngine
         OrderBook book,
         int capacity,
         TimeSpan? admissionTimeout,
-        int maxPendingAdmissions)
+        int maxPendingAdmissions,
+        IAsyncDisposable? ownership)
     {
         var processor = new OrderCommandProcessor(store, book);
 
         _queue = new OrderCommandQueue(processor, capacity, admissionTimeout, maxPendingAdmissions);
-        _consumerTask = _queue.RunAsync();
+        _consumerTask = RunAndReleaseAsync(ownership);
     }
 
     public Task Completion => _consumerTask;
@@ -48,12 +49,33 @@ public sealed class OrderEngine
         var resolvedAdmissionTimeout = OrderCommandQueue.ResolveAdmissionTimeout(admissionTimeout);
         stoppingToken.ThrowIfCancellationRequested();
 
-        var recovery = new OrderBookRecovery(store);
-        var book = await recovery.RestoreAsync(batchSize);
+        IAsyncDisposable? ownership = null;
+        try
+        {
+            if (store is IOrderEngineOwnership owner)
+                ownership = await owner.AcquireOwnershipAsync(stoppingToken);
 
-        stoppingToken.ThrowIfCancellationRequested();
+            var recovery = new OrderBookRecovery(store);
+            var book = await recovery.RestoreAsync(batchSize);
+            stoppingToken.ThrowIfCancellationRequested();
 
-        return new OrderEngine(store, book, capacity, resolvedAdmissionTimeout, maxPendingAdmissions);
+            return new OrderEngine(store, book, capacity, resolvedAdmissionTimeout, maxPendingAdmissions, ownership);
+        }
+        catch
+        {
+            if (ownership is not null) await ownership.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task RunAndReleaseAsync(IAsyncDisposable? ownership)
+    {
+        try { await _queue.RunAsync(); }
+        finally
+        {
+            // Completion/StopAsync includes the drain and release, even on consumer failure.
+            if (ownership is not null) await ownership.DisposeAsync();
+        }
     }
 
     public async Task<SubmitOrderResult> SubmitAsync(

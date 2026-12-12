@@ -18,6 +18,8 @@ Sources: [Windows runner image](https://github.com/actions/runner-images/blob/ma
 
 ## Local execution
 
+For SQL single-writer session ownership, API/Worker contention, ownership-loss rejection and process-termination coverage, see [SQL journal ownership](../docs/sql-journal-ownership.md). `SqlJournalOwnershipTests` requires disposable-database and SQL `KILL` privileges; `EngineOwnershipLifecycleTests` requires no SQL. Existing crash tests also verify exclusion while the child is paused.
+
 For deterministic model-based order book properties, replay invariants, seed reproduction and counterexample shrinking, see [order book property tests](../docs/order-book-properties.md). Run only `OrderBookPropertyTests` without SQL; these supplement the existing example and integration suites.
 
 For the poison-command validation/recovery behavior and historical-journal diagnostics, see [the design and verification note](../docs/poison-command-prevention.md). The new test groups are `SubmitValidationTests`, `PoisonCommandProcessorTests`, `PoisonCommandRuntimeTests` and `PoisonCommandSqlTests`; existing crash tests are unchanged.

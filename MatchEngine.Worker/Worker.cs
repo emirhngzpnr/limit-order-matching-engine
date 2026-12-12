@@ -8,6 +8,7 @@ public class Worker : BackgroundService
 {
     private readonly ILogger<Worker> _logger;
     private readonly IConfiguration _configuration;
+    private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public Worker(
         ILogger<Worker> logger,
@@ -17,7 +18,25 @@ public class Worker : BackgroundService
         _configuration = configuration;
     }
 
-    protected override async Task ExecuteAsync(
+    public override async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await base.StartAsync(cancellationToken);
+        // BackgroundService executes on a background thread in .NET 10. Host startup must
+        // still wait for ownership and recovery, rather than advertise a failed worker.
+        await _started.Task.WaitAsync(cancellationToken);
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        try { await RunEngineAsync(stoppingToken); }
+        catch (Exception exception)
+        {
+            _started.TrySetException(exception);
+            throw;
+        }
+    }
+
+    private async Task RunEngineAsync(
         CancellationToken stoppingToken)
     {
         var connectionString =
@@ -42,6 +61,8 @@ public class Worker : BackgroundService
         var engine = await OrderEngine.StartAsync(
             store,
             stoppingToken: stoppingToken);
+
+        _started.TrySetResult();
 
         try
         {
